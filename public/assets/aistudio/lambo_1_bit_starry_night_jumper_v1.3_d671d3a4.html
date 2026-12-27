@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAMBO</title>
+  <style>
+    /* =========================================================================
+       LAMBO — STRICT 1-BIT STARRY NIGHT RETRO STYLING
+       Zero external fonts, zero external assets, 100% offline.
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: "Courier New", Courier, ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .arcade-shell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 400px;
+      height: 100%;
+      max-height: 100vh;
+      padding: 8px 10px;
+      gap: 8px;
+    }
+
+    /* Top HUD Bar */
+    .hud-bar {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #000000;
+      border: 2px solid #ffffff;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hud-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .hud-label {
+      color: #aaaaaa;
+      font-size: 11px;
+    }
+
+    .hud-value {
+      color: #ffffff;
+      font-size: 14px;
+    }
+
+    .hud-donut-icon {
+      width: 14px;
+      height: 14px;
+      display: inline-block;
+      image-rendering: pixelated;
+    }
+
+    .mute-btn {
+      background: #000000;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .mute-btn:hover,
+    .mute-btn:active {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    /* Game Viewport Frame */
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      max-width: 360px;
+      aspect-ratio: 3 / 5;
+      max-height: calc(100vh - 122px);
+      background: #000000;
+      border: 2px solid #ffffff;
+      border-radius: 6px;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+    }
+
+    /* Bottom Touch Controls Bar */
+    .touch-bar {
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .touch-btn {
+      flex: 1;
+      background: #000000;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 6px;
+      padding: 11px 0;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .touch-btn.active,
+    .touch-btn:active {
+      background: #ffffff;
+      color: #000000;
+    }
+  </style>
+</head>
+<body>
+  <div class="arcade-shell">
+    <!-- Top HUD -->
+    <div class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-item">
+          <span class="hud-label">SCORE</span>
+          <span class="hud-value" id="hudScore">0</span>
+        </div>
+        <div class="hud-item">
+          <svg class="hud-donut-icon" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="1" width="4" height="1" fill="#fff"/>
+            <rect x="1" y="2" width="6" height="1" fill="#fff"/>
+            <rect x="1" y="3" width="2" height="2" fill="#fff"/>
+            <rect x="5" y="3" width="2" height="2" fill="#fff"/>
+            <rect x="1" y="5" width="6" height="1" fill="#fff"/>
+            <rect x="2" y="6" width="4" height="1" fill="#fff"/>
+            <rect x="2" y="2" width="1" height="1" fill="#000"/>
+            <rect x="5" y="2" width="1" height="1" fill="#000"/>
+          </svg>
+          <span class="hud-value" id="hudDonuts">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">BEST</span>
+          <span class="hud-value" id="hudBest">0</span>
+        </div>
+      </div>
+      <button class="mute-btn" id="muteBtn" aria-label="Toggle Sound">SFX: ON</button>
+    </div>
+
+    <!-- Main 1-Bit Game Canvas -->
+    <div class="canvas-frame" id="canvasFrame">
+      <canvas id="gameCanvas" width="360" height="600"></canvas>
+    </div>
+
+    <!-- Responsive Mobile / Desktop Touch Controls -->
+    <div class="touch-bar">
+      <button class="touch-btn" id="btnLeft">&larr; LEFT</button>
+      <button class="touch-btn" id="btnRight">RIGHT &rarr;</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       LAMBO — 100% OFFLINE 1-BIT STARRY NIGHT VERTICAL JUMPER
+       All sprites are embedded 1-bit pixel matrices.
+       All sound effects are synthesized via Web Audio API.
+       ========================================================================= */
+    (function () {
+      "use strict";
+
+      const W = 360;
+      const H = 600;
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const canvasFrame = document.getElementById("canvasFrame");
+
+      const hudScore = document.getElementById("hudScore");
+      const hudDonuts = document.getElementById("hudDonuts");
+      const hudBest = document.getElementById("hudBest");
+      const muteBtn = document.getElementById("muteBtn");
+      const btnLeft = document.getElementById("btnLeft");
+      const btnRight = document.getElementById("btnRight");
+
+      // =======================================================================
+      // 1-BIT PIXEL ART MATRICES
+      // '.' = transparent, '#' = white (#FFFFFF), 'B' = black (#000000)
+      // =======================================================================
+
+      // Lambo — Frame 0: Normal / Midair (20x28 -> drawn at 2x = 40x56)
+      // Includes fluffy wool, U-shaped ear, rounded snout, dot eye, tiny smile,
+      // cute nub tail on back, tucked front hooves, and long springy back legs.
+      const LAMBO_NORMAL = [
+        "....######..........",
+        "..##########........",
+        ".############.......",
+        ".#####B#B#####......",
+        ".#####BBB###B##.....",
+        ".###########B###....",
+        "..##########B#B##...",
+        "..##########B####B..",
+        "...#########B###BB..",
+        "....########B#B##...",
+        "...###########BB....",
+        "..############......",
+        ".#############......",
+        ".###B#B##B#B###.....",
+        ".###B#B##B#B###.....",
+        "###BBBB##BBBB##.....",
+        "##B#B#B##B#B###.....",
+        "###B###B#B#####.....",
+        ".#############......",
+        "..###########.......",
+        "...#########........",
+        "....##...##.........",
+        "....##...##.........",
+        "....##...##.........",
+        "....##...##.........",
+        "...B#B..B#B.........",
+        "...BBB..BBB.........",
+        "...B.B..B.B........."
+      ];
+
+      // Lambo — Frame 1: Compressed Bounce Frame
+      const LAMBO_BOUNCE = [
+        "....................",
+        "....................",
+        "....######..........",
+        "..##########........",
+        ".############.......",
+        ".#####B#B#####......",
+        ".#####BBB###B##.....",
+        ".###########B###....",
+        "..##########B#B##...",
+        "..##########B####B..",
+        "...#########B###BB..",
+        "....########B#B##...",
+        "...###########BB....",
+        "..############......",
+        ".#############......",
+        ".###B#B##B#B###.....",
+        ".###B#B##B#B###.....",
+        "###BBBB##BBBB##.....",
+        "##B#B#B##B#B###.....",
+        "###B###B#B#####.....",
+        ".#############......",
+        "..###########.......",
+        "...#########........",
+        "...##.....##........",
+        "..##.......##.......",
+        "..B#B.....B#B.......",
+        "..BBB.....BBB.......",
+        "..B.B.....B.B......."
+      ];
+
+      // Floating Donut Coin (10x10 -> 20x20)
+      const SPRITE_DONUT = [
+        "...####...",
+        ".########.",
+        ".##B##B##.",
+        "###BBBB###",
+        "##B....B##",
+        "##B....B##",
+        "###BBBB###",
+        ".###B####.",
+        ".########.",
+        "...####..."
+      ];
+
+      // Coiled Spring (12x7 -> 24x14)
+      const SPRITE_SPRING_COILED = [
+        ".##########.",
+        "############",
+        "..##....##..",
+        ".##########.",
+        "..##....##..",
+        ".##########.",
+        "############"
+      ];
+
+      // Extended Spring (12x13 -> 24x26)
+      const SPRITE_SPRING_EXTENDED = [
+        ".##########.",
+        "############",
+        "...##..##...",
+        "..##....##..",
+        ".##########.",
+        "...##..##...",
+        "..##....##..",
+        ".##########.",
+        "...##..##...",
+        "..##....##..",
+        ".##########.",
+        "..##....##..",
+        "############"
+      ];
+
+      // Rocket Boost Pickup / Jetpack (10x15 -> 20x30)
+      const SPRITE_ROCKET = [
+        "....##....",
+        "...####...",
+        "..######..",
+        "..##BB##..",
+        "..#B##B#..",
+        "..##BB##..",
+        "..######..",
+        ".########.",
+        "##########",
+        "##.####.##",
+        "##.####.##",
+        "#..####..#",
+        "...#..#...",
+        "..##..##..",
+        ".........."
+      ];
+
+      function drawMatrix(matrix, x, y, scale, flipX) {
+        const rows = matrix.length;
+        const cols = matrix[0].length;
+        const px = Math.round(x);
+        const py = Math.round(y);
+        for (let r = 0; r < rows; r++) {
+          const row = matrix[r];
+          for (let c = 0; c < cols; c++) {
+            const ch = row[c];
+            if (ch === ".") continue;
+            ctx.fillStyle = ch === "#" ? "#FFFFFF" : "#000000";
+            const dc = flipX ? cols - 1 - c : c;
+            ctx.fillRect(px + dc * scale, py + r * scale, scale, scale);
+          }
+        }
+      }
+
+      // =======================================================================
+      // SYNTHESIZED 8-BIT WEB AUDIO API
+      // =======================================================================
+      let audioCtx = null;
+      let isMuted = false;
+
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+        } catch (e) {}
+      }
+
+      function playTone(type, fStart, fEnd, dur, vol) {
+        if (isMuted || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(fStart, now);
+          if (fEnd !== fStart) {
+            osc.frequency.exponentialRampToValueAtTime(fEnd, now + dur * 0.9);
+          }
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        } catch (e) {}
+      }
+
+      function playJumpSound() {
+        playTone("square", 240, 540, 0.1, 0.07);
+      }
+
+      function playBreakSound() {
+        playTone("square", 180, 90, 0.08, 0.06);
+      }
+
+      function playSpringSound() {
+        playTone("triangle", 220, 980, 0.25, 0.14);
+      }
+
+      function playDonutSound() {
+        if (isMuted || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(660, now);
+          osc.frequency.setValueAtTime(990, now + 0.055);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } catch (e) {}
+      }
+
+      function playRocketSound() {
+        if (isMuted || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const dur = 2.1;
+          const bufSize = Math.floor(audioCtx.sampleRate * dur);
+          const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buf;
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(300, now);
+          filter.frequency.linearRampToValueAtTime(700, now + 1.8);
+          filter.Q.value = 1.4;
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.12);
+          gain.gain.setValueAtTime(0.11, now + 1.7);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          noise.start(now);
+          noise.stop(now + dur);
+        } catch (e) {}
+      }
+
+      function playMilestoneSound() {
+        if (isMuted || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "square";
+            const t = now + idx * 0.08;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.07, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.16);
+          });
+        } catch (e) {}
+      }
+
+      function playGameOverSound() {
+        playTone("sawtooth", 340, 80, 0.45, 0.09);
+      }
+
+      // =======================================================================
+      // PHYSICS, STATE & SAFE LOCALSTORAGE
+      // =======================================================================
+      const GRAVITY = 1350;
+      const JUMP_VEL = -635;
+      const SPRING_VEL = -1140;
+      const ROCKET_VEL = -940;
+      const ROCKET_DURATION = 2.2;
+      const MOVE_ACCEL = 2350;
+      const MAX_VX = 325;
+      const FRICTION = 0.86;
+
+      const LAMBO_W = 40;
+      const LAMBO_H = 56;
+      const FULL_MOON_ALT = 1200; // Altitude milestone where crescent becomes Full Moon
+
+      let gameState = "START"; // "START" | "PLAYING" | "GAMEOVER"
+      let bestScore = 0;
+
+      function loadBestScore() {
+        try {
+          const saved = window.localStorage.getItem("lambo_best_score");
+          if (saved) bestScore = parseInt(saved, 10) || 0;
+        } catch (e) {
+          bestScore = 0;
+        }
+        hudBest.textContent = bestScore;
+      }
+
+      function saveBestScore(val) {
+        try {
+          window.localStorage.setItem("lambo_best_score", String(val));
+        } catch (e) {}
+      }
+
+      const input = {
+        left: false,
+        right: false,
+        touchSide: null
+      };
+
+      let lambo = null;
+      let platforms = [];
+      let donuts = [];
+      let particles = [];
+      let floatingTexts = [];
+      let stars = [];
+
+      let cameraY = 0;
+      let maxAltitude = 0;
+      let donutCount = 0;
+      let totalScore = 0;
+      let highestPlatformY = 0;
+      let fullMoonReached = false;
+      let milestoneTimer = 0;
+      let globalTime = 0;
+
+      function initStars() {
+        stars = [];
+        for (let i = 0; i < 68; i++) {
+          stars.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            size: Math.random() < 0.25 ? 2 : 1,
+            parallax: 0.1 + Math.random() * 0.25,
+            phase: Math.random() * Math.PI * 2,
+            speed: 1.4 + Math.random() * 3.0
+          });
+        }
+      }
+
+      function updateHUD() {
+        totalScore = maxAltitude + donutCount * 50;
+        if (totalScore > bestScore) {
+          bestScore = totalScore;
+          saveBestScore(bestScore);
+        }
+        hudScore.textContent = totalScore;
+        hudDonuts.textContent = donutCount;
+        hudBest.textContent = bestScore;
+      }
+
+      function resetGame() {
+        cameraY = 0;
+        maxAltitude = 0;
+        donutCount = 0;
+        totalScore = 0;
+        fullMoonReached = false;
+        milestoneTimer = 0;
+        platforms = [];
+        donuts = [];
+        particles = [];
+        floatingTexts = [];
+
+        lambo = {
+          x: W / 2 - LAMBO_W / 2,
+          y: H - 140,
+          vx: 0,
+          vy: JUMP_VEL * 0.85,
+          facingLeft: false,
+          squishTimer: 0,
+          rocketTimer: 0
+        };
+
+        // Guaranteed starting platform
+        platforms.push({
+          x: W / 2 - 42,
+          y: H - 70,
+          w: 84,
+          h: 12,
+          type: "static",
+          vx: 0,
+          broken: false,
+          item: null,
+          springAnim: 0
+        });
+
+        highestPlatformY = H - 70;
+        generatePlatformsUpTo(cameraY - H);
+        updateHUD();
+      }
+
+      function generatePlatformsUpTo(targetY) {
+        while (highestPlatformY > targetY) {
+          const difficulty = Math.min(1, maxAltitude / 3500);
+          const minGap = 48 + difficulty * 18;
+          const maxGap = 96 + difficulty * 24; // Always well within ~149px max jump
+          const gap = minGap + Math.random() * (maxGap - minGap);
+          const nextY = highestPlatformY - gap;
+
+          const pw = Math.round(68 - difficulty * 12);
+          const px = 12 + Math.random() * (W - pw - 24);
+
+          // Platform type selection
+          let type = "static";
+          const typeRoll = Math.random();
+          const movingChance = Math.min(0.38, Math.max(0, (maxAltitude - 100) / 1400));
+          const fragileChance = Math.min(0.22, Math.max(0, (maxAltitude - 260) / 1800));
+
+          if (typeRoll < movingChance) {
+            type = "moving";
+          } else if (typeRoll < movingChance + fragileChance) {
+            type = "fragile";
+          }
+
+          const speed = (42 + Math.random() * 52 + difficulty * 35) * (Math.random() < 0.5 ? 1 : -1);
+
+          // Power-ups only on solid (non-fragile) platforms
+          let item = null;
+          if (type !== "fragile") {
+            const itemRoll = Math.random();
+            if (maxAltitude > 80 && itemRoll < 0.032) {
+              item = { type: "rocket", collected: false, offsetX: pw / 2 - 10 };
+            } else if (itemRoll < 0.145) {
+              item = { type: "spring", extended: false, offsetX: pw / 2 - 12 };
+            }
+          }
+
+          platforms.push({
+            x: px,
+            y: nextY,
+            w: pw,
+            h: 12,
+            type: type,
+            vx: type === "moving" ? speed : 0,
+            broken: false,
+            item: item,
+            springAnim: 0
+          });
+
+          // Donut arcs above occasional platforms
+          if (!item && Math.random() < 0.30) {
+            const count = Math.random() < 0.45 ? 3 : 1;
+            const centerX = px + pw / 2;
+            for (let i = 0; i < count; i++) {
+              const offset = count === 1 ? 0 : (i - 1) * 26;
+              const arcY = count === 1 ? -34 : -28 - (i === 1 ? 16 : 0);
+              const dx = Math.max(18, Math.min(W - 38, centerX + offset - 10));
+              donuts.push({
+                x: dx,
+                y: nextY + arcY,
+                w: 20,
+                h: 20,
+                collected: false,
+                bobPhase: Math.random() * Math.PI * 2
+              });
+            }
+          }
+
+          highestPlatformY = nextY;
+        }
+      }
+
+      function spawnRocketDonutTrail(startX, startY) {
+        for (let i = 1; i <= 7; i++) {
+          donuts.push({
+            x: Math.max(20, Math.min(W - 40, startX + Math.sin(i * 0.9) * 36)),
+            y: startY - i * 165,
+            w: 20,
+            h: 20,
+            collected: false,
+            bobPhase: i * 0.6
+          });
+        }
+      }
+
+      function spawnParticles(x, y, count, speedX, speedYMin, speedYMax, life) {
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 6,
+            vx: (Math.random() - 0.5) * speedX,
+            vy: speedYMin + Math.random() * (speedYMax - speedYMin),
+            size: Math.random() < 0.5 ? 2 : 3,
+            life: life * (0.6 + Math.random() * 0.5)
+          });
+        }
+      }
+
+      // =======================================================================
+      // UPDATE LOOP
+      // =======================================================================
+      function update(dt) {
+        globalTime += dt;
+        if (gameState !== "PLAYING") return;
+
+        // Steering
+        const moveLeft = input.left || input.touchSide === "left";
+        const moveRight = input.right || input.touchSide === "right";
+
+        if (moveLeft && !moveRight) {
+          lambo.vx -= MOVE_ACCEL * dt;
+          lambo.facingLeft = true;
+        } else if (moveRight && !moveLeft) {
+          lambo.vx += MOVE_ACCEL * dt;
+          lambo.facingLeft = false;
+        } else {
+          lambo.vx *= Math.pow(FRICTION, dt * 60);
+          if (Math.abs(lambo.vx) < 4) lambo.vx = 0;
+        }
+
+        lambo.vx = Math.max(-MAX_VX, Math.min(MAX_VX, lambo.vx));
+        lambo.x += lambo.vx * dt;
+
+        // Horizontal wrap-around
+        if (lambo.x + LAMBO_W < 0) lambo.x = W;
+        else if (lambo.x > W) lambo.x = -LAMBO_W;
+
+        // Rocket boost vs. Gravity
+        if (lambo.rocketTimer > 0) {
+          lambo.rocketTimer -= dt;
+          if (lambo.rocketTimer > 0.3) {
+            lambo.vy = ROCKET_VEL;
+          } else {
+            lambo.vy += GRAVITY * 0.65 * dt;
+          }
+          const flameX = lambo.facingLeft ? lambo.x + LAMBO_W - 6 : lambo.x + 6;
+          spawnParticles(flameX, lambo.y + LAMBO_H - 12, 2, 70, 140, 320, 0.25);
+        } else {
+          lambo.vy += GRAVITY * dt;
+        }
+
+        const prevBottom = lambo.y + LAMBO_H;
+        lambo.y += lambo.vy * dt;
+        const currBottom = lambo.y + LAMBO_H;
+
+        if (lambo.squishTimer > 0) lambo.squishTimer -= dt;
+
+        // Update platforms
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (p.type === "moving") {
+            p.x += p.vx * dt;
+            if (p.x < 8) {
+              p.x = 8;
+              p.vx = Math.abs(p.vx);
+            } else if (p.x + p.w > W - 8) {
+              p.x = W - 8 - p.w;
+              p.vx = -Math.abs(p.vx);
+            }
+          }
+          if (p.springAnim > 0) p.springAnim -= dt;
+        }
+
+        // Collisions
+        const footLeft = lambo.x + 8;
+        const footRight = lambo.x + LAMBO_W - 8;
+
+        for (let i = 0; i < platforms.length; i++) {
+          const p = platforms[i];
+          if (p.broken) continue;
+
+          // Rocket pickup (any touch)
+          if (p.item && p.item.type === "rocket" && !p.item.collected) {
+            const rx = p.x + p.item.offsetX;
+            const ry = p.y - 28;
+            if (
+              lambo.x + LAMBO_W - 4 > rx &&
+              lambo.x + 4 < rx + 20 &&
+              lambo.y + LAMBO_H > ry &&
+              lambo.y < ry + 30
+            ) {
+              p.item.collected = true;
+              lambo.rocketTimer = ROCKET_DURATION;
+              lambo.vy = ROCKET_VEL;
+              playRocketSound();
+              spawnRocketDonutTrail(lambo.x + LAMBO_W / 2, lambo.y - 60);
+              floatingTexts.push({ x: lambo.x + LAMBO_W / 2, y: lambo.y, text: "BOOST!", life: 0.9 });
+            }
+          }
+
+          // Landing (only when falling and not rocketing)
+          if (lambo.vy > 0 && lambo.rocketTimer <= 0) {
+            // Spring check
+            if (p.item && p.item.type === "spring") {
+              const sx = p.x + p.item.offsetX;
+              const sy = p.y - 14;
+              if (
+                footRight > sx - 4 &&
+                footLeft < sx + 28 &&
+                prevBottom <= p.y + 4 &&
+                currBottom >= sy
+              ) {
+                lambo.y = sy - LAMBO_H;
+                lambo.vy = SPRING_VEL;
+                lambo.squishTimer = 0.14;
+                p.item.extended = true;
+                p.springAnim = 0.45;
+                playSpringSound();
+                spawnParticles(sx + 12, sy, 10, 140, -60, 80, 0.35);
+                floatingTexts.push({ x: sx + 12, y: sy - 10, text: "BOING!", life: 0.7 });
+                break;
+              }
+            }
+
+            // Platform check
+            if (
+              footRight > p.x &&
+              footLeft < p.x + p.w &&
+              prevBottom <= p.y + 8 &&
+              currBottom >= p.y
+            ) {
+              lambo.y = p.y - LAMBO_H;
+              lambo.vy = JUMP_VEL;
+              lambo.squishTimer = 0.11;
+
+              if (p.type === "fragile") {
+                p.broken = true;
+                playBreakSound();
+                spawnParticles(p.x + p.w / 2, p.y + 4, 12, 160, 20, 140, 0.4);
+              } else {
+                playJumpSound();
+                spawnParticles(lambo.x + LAMBO_W / 2, p.y, 5, 90, -20, 40, 0.25);
+              }
+              break;
+            }
+          }
+        }
+
+        // Donut collection
+        for (let i = 0; i < donuts.length; i++) {
+          const d = donuts[i];
+          if (d.collected) continue;
+          if (
+            lambo.x + LAMBO_W - 4 > d.x &&
+            lambo.x + 4 < d.x + d.w &&
+            lambo.y + LAMBO_H - 4 > d.y &&
+            lambo.y + 4 < d.y + d.h
+          ) {
+            d.collected = true;
+            donutCount++;
+            playDonutSound();
+            spawnParticles(d.x + 10, d.y + 10, 8, 120, -90, 90, 0.35);
+            floatingTexts.push({ x: d.x + 10, y: d.y, text: "+50", life: 0.65 });
+            updateHUD();
+          }
+        }
+
+        // Camera follow
+        const targetCamY = lambo.y - H * 0.42;
+        if (targetCamY < cameraY) cameraY = targetCamY;
+
+        // Altitude & Full Moon milestone
+        const currentAlt = Math.max(0, Math.floor(-cameraY / 10));
+        if (currentAlt > maxAltitude) {
+          maxAltitude = currentAlt;
+          updateHUD();
+
+          if (!fullMoonReached && maxAltitude >= FULL_MOON_ALT) {
+            fullMoonReached = true;
+            milestoneTimer = 3.0;
+            playMilestoneSound();
+          }
+        }
+
+        if (milestoneTimer > 0) milestoneTimer -= dt;
+
+        // Generate ahead & prune behind
+        generatePlatformsUpTo(cameraY - H);
+        const pruneY = cameraY + H + 120;
+        platforms = platforms.filter((p) => !p.broken && p.y < pruneY);
+        donuts = donuts.filter((d) => !d.collected && d.y < pruneY);
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // Floating texts
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 42 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        // Game Over check
+        if (lambo.y > cameraY + H + 30) {
+          gameState = "GAMEOVER";
+          playGameOverSound();
+          updateHUD();
+        }
+      }
+
+      // =======================================================================
+      // 1-BIT RENDERING
+      // =======================================================================
+      function drawStars() {
+        ctx.fillStyle = "#FFFFFF";
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          if (Math.sin(globalTime * st.speed + st.phase) < -0.55) continue;
+          let sy = (st.y - cameraY * st.parallax) % H;
+          if (sy < 0) sy += H;
+          ctx.fillRect(Math.round(st.x), Math.round(sy), st.size, st.size);
+        }
+      }
+
+      function drawPixelMoon() {
+        // Moon parallaxes gently downward; transitions from crescent to Full Moon at milestone
+        const progress = Math.min(1, maxAltitude / FULL_MOON_ALT);
+        const cx = W - 76;
+        const cy = Math.round(92 + progress * 110);
+        const r = 34;
+        const px = 4;
+
+        // Shadow offset slides away as progress approaches 1.0 -> reveals Full Moon
+        const shadowShiftX = 14 + progress * (r * 2);
+
+        ctx.fillStyle = "#FFFFFF";
+        for (let y = -r; y <= r; y += px) {
+          for (let x = -r; x <= r; x += px) {
+            if (x * x + y * y <= r * r) {
+              const sdx = x - shadowShiftX;
+              const sdy = y + 6;
+              if (sdx * sdx + sdy * sdy >= (r - 6) * (r - 6)) {
+                ctx.fillRect(cx + x, cy + y, px, px);
+              }
+            }
+          }
+        }
+
+        // Crisp 1-bit pixel craters
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(cx - 18, cy - 8, 4, 4);
+        ctx.fillRect(cx - 12, cy + 12, 8, 4);
+        ctx.fillRect(cx - 8, cy + 16, 4, 4);
+        if (fullMoonReached) {
+          ctx.fillRect(cx + 8, cy - 12, 8, 4);
+          ctx.fillRect(cx + 12, cy - 8, 4, 4);
+          ctx.fillRect(cx + 10, cy + 8, 4, 4);
+        }
+      }
+
+      function drawPlatform(p) {
+        const sy = Math.round(p.y - cameraY);
+        const sx = Math.round(p.x);
+        const pw = p.w;
+
+        if (p.type === "fragile") {
+          // Dashed / cracked 1-bit outline for fragile one-bounce platforms
+          ctx.fillStyle = "#FFFFFF";
+          for (let x = sx; x < sx + pw - 4; x += 10) {
+            ctx.fillRect(x, sy + 2, 6, 3);
+            ctx.fillRect(x + 2, sy + 7, 6, 3);
+          }
+          return;
+        }
+
+        // Solid 1-bit cloud/ledge platform
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(sx + 4, sy, pw - 8, 10);
+        ctx.fillRect(sx + 2, sy + 2, pw - 4, 8);
+        ctx.fillRect(sx, sy + 4, pw, 6);
+
+        ctx.fillStyle = "#000000";
+        if (p.type === "moving") {
+          for (let x = sx + 6; x < sx + pw - 8; x += 8) {
+            ctx.fillRect(x, sy + 4, 4, 2);
+          }
+        } else {
+          ctx.fillRect(sx + 6, sy + 6, pw - 12, 2);
+        }
+
+        // Attached power-ups
+        if (p.item) {
+          if (p.item.type === "spring") {
+            const spX = sx + p.item.offsetX;
+            if (p.item.extended || p.springAnim > 0) {
+              drawMatrix(SPRITE_SPRING_EXTENDED, spX, sy - 26, 2, false);
+            } else {
+              drawMatrix(SPRITE_SPRING_COILED, spX, sy - 14, 2, false);
+            }
+          } else if (p.item.type === "rocket" && !p.item.collected) {
+            const bob = Math.round(Math.sin(globalTime * 5) * 2);
+            drawMatrix(SPRITE_ROCKET, sx + p.item.offsetX, sy - 30 + bob, 2, false);
+          }
+        }
+      }
+
+      function drawStartScreen() {
+        // Darkened vignette box inside canvas
+        ctx.fillStyle = "rgba(0, 0, 0, 0.78)";
+        ctx.fillRect(0, 0, W, H);
+
+        // Bold Retro Pixel Title
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textAlign = "center";
+        ctx.font = "900 54px 'Courier New', monospace";
+        ctx.fillText("LAMBO", W / 2, 138);
+
+        ctx.font = "bold 14px 'Courier New', monospace";
+        ctx.fillText("JUMP TO THE MOON", W / 2, 166);
+
+        // Animated bouncing Lambo preview
+        const bouncePhase = Math.abs(Math.sin(globalTime * 4.2));
+        const previewY = 262 - Math.round(bouncePhase * 34);
+        const previewFrame = bouncePhase < 0.14 ? LAMBO_BOUNCE : LAMBO_NORMAL;
+        drawMatrix(previewFrame, W / 2 - 30, previewY, 3, false);
+
+        // Preview platform under Lambo
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(W / 2 - 42, 348, 84, 8);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(W / 2 - 34, 352, 68, 2);
+
+        // Concise controls hint
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(36, 386, W - 72, 82);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 12px 'Courier New', monospace";
+        ctx.fillText("DESKTOP: ARROWS or A / D", W / 2, 412);
+        ctx.fillText("MOBILE: LEFT / RIGHT BUTTONS", W / 2, 434);
+        ctx.fillText("GRAB DONUTS, SPRINGS & ROCKETS", W / 2, 456);
+
+        // Blinking PLAY / START button
+        const btnW = 210;
+        const btnH = 46;
+        const btnX = W / 2 - btnW / 2;
+        const btnY = 496;
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(btnX, btnY, btnW, btnH);
+        ctx.fillStyle = "#000000";
+        ctx.font = "900 18px 'Courier New', monospace";
+        ctx.fillText("PLAY / START", W / 2, btnY + 29);
+
+        if (Math.floor(globalTime * 2.5) % 2 === 0) {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "bold 11px 'Courier New', monospace";
+          ctx.fillText("TAP OR PRESS SPACE / ENTER", W / 2, 566);
+        }
+      }
+
+      function drawGameOverScreen() {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.86)";
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textAlign = "center";
+        ctx.font = "900 38px 'Courier New', monospace";
+        ctx.fillText("GAME OVER", W / 2, 148);
+
+        ctx.font = "bold 13px 'Courier New', monospace";
+        ctx.fillText(
+          fullMoonReached ? "* FULL MOON REACHED! *" : "LAMBO DRIFTED BACK DOWN",
+          W / 2,
+          178
+        );
+
+        // Stats Box
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(48, 214, W - 96, 174);
+
+        ctx.font = "bold 14px 'Courier New', monospace";
+        ctx.textAlign = "left";
+        ctx.fillText("ALTITUDE:", 70, 250);
+        ctx.fillText("DONUTS:", 70, 286);
+        ctx.fillText("SCORE:", 70, 322);
+        ctx.fillText("BEST:", 70, 358);
+
+        ctx.textAlign = "right";
+        ctx.fillText(String(maxAltitude), W - 70, 250);
+        ctx.fillText(String(donutCount), W - 70, 286);
+        ctx.fillText(String(totalScore), W - 70, 322);
+        ctx.fillText(String(bestScore), W - 70, 358);
+
+        // Restart Button
+        const btnW = 210;
+        const btnH = 46;
+        const btnX = W / 2 - btnW / 2;
+        const btnY = 428;
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(btnX, btnY, btnW, btnH);
+        ctx.fillStyle = "#000000";
+        ctx.textAlign = "center";
+        ctx.font = "900 18px 'Courier New', monospace";
+        ctx.fillText("PLAY AGAIN", W / 2, btnY + 29);
+
+        if (Math.floor(globalTime * 2.5) % 2 === 0) {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "bold 11px 'Courier New', monospace";
+          ctx.fillText("TAP OR PRESS SPACE / ENTER", W / 2, 498);
+        }
+      }
+
+      function render() {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, W, H);
+
+        drawStars();
+        drawPixelMoon();
+
+        if (gameState === "START") {
+          drawStartScreen();
+          return;
+        }
+
+        // Platforms
+        for (let i = 0; i < platforms.length; i++) {
+          if (!platforms[i].broken) drawPlatform(platforms[i]);
+        }
+
+        // Donuts
+        for (let i = 0; i < donuts.length; i++) {
+          const d = donuts[i];
+          if (d.collected) continue;
+          const bob = Math.round(Math.sin(globalTime * 4 + d.bobPhase) * 3);
+          drawMatrix(SPRITE_DONUT, d.x, d.y - cameraY + bob, 2, false);
+        }
+
+        // Particles
+        ctx.fillStyle = "#FFFFFF";
+        for (let i = 0; i < particles.length; i++) {
+          const pt = particles[i];
+          ctx.fillRect(Math.round(pt.x), Math.round(pt.y - cameraY), pt.size, pt.size);
+        }
+
+        // Lambo
+        if (lambo) {
+          const lx = Math.round(lambo.x);
+          const ly = Math.round(lambo.y - cameraY);
+
+          if (lambo.rocketTimer > 0) {
+            const rx = lambo.facingLeft ? lx + LAMBO_W - 14 : lx - 6;
+            const ry = ly + 14;
+            drawMatrix(SPRITE_ROCKET, rx, ry, 2, false);
+
+            ctx.fillStyle = "#FFFFFF";
+            const flameH = 10 + Math.floor(Math.random() * 14);
+            ctx.fillRect(rx + 6, ry + 28, 8, flameH);
+            ctx.fillRect(rx + 8, ry + 28 + flameH, 4, 6);
+          }
+
+          const frame = lambo.squishTimer > 0 ? LAMBO_BOUNCE : LAMBO_NORMAL;
+          drawMatrix(frame, lx, ly, 2, lambo.facingLeft);
+        }
+
+        // Floating Texts
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = "bold 13px 'Courier New', monospace";
+        ctx.textAlign = "center";
+        for (let i = 0; i < floatingTexts.length; i++) {
+          const ft = floatingTexts[i];
+          ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y - cameraY));
+        }
+
+        // Full Moon Milestone Banner
+        if (milestoneTimer > 0) {
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(34, 54, W - 68, 42);
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(34, 54, W - 68, 42);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.font = "bold 15px 'Courier New', monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("* FULL MOON REACHED! *", W / 2, 80);
+        }
+
+        if (gameState === "GAMEOVER") {
+          drawGameOverScreen();
+        }
+      }
+
+      // =======================================================================
+      // INPUT HANDLING
+      // =======================================================================
+      function startGame() {
+        unlockAudio();
+        resetGame();
+        gameState = "PLAYING";
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          input.left = true;
+        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          input.right = true;
+        } else if (e.key === " " || e.key === "Enter") {
+          if (gameState === "START" || gameState === "GAMEOVER") {
+            e.preventDefault();
+            startGame();
+          }
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          input.left = false;
+        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          input.right = false;
+        }
+      });
+
+      // Canvas click/tap to start or steer
+      function handleCanvasTouch(clientX) {
+        const rect = canvasFrame.getBoundingClientRect();
+        const relX = clientX - rect.left;
+        input.touchSide = relX < rect.width / 2 ? "left" : "right";
+        btnLeft.classList.toggle("active", input.touchSide === "left");
+        btnRight.classList.toggle("active", input.touchSide === "right");
+      }
+
+      function clearCanvasTouch() {
+        input.touchSide = null;
+        btnLeft.classList.remove("active");
+        btnRight.classList.remove("active");
+      }
+
+      canvas.addEventListener("click", () => {
+        if (gameState === "START" || gameState === "GAMEOVER") {
+          startGame();
+        }
+      });
+
+      canvas.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        unlockAudio();
+        if (gameState === "START" || gameState === "GAMEOVER") {
+          startGame();
+          return;
+        }
+        if (e.touches.length > 0) handleCanvasTouch(e.touches[0].clientX);
+      }, { passive: false });
+
+      canvas.addEventListener("touchmove", (e) => {
+        if (gameState !== "PLAYING") return;
+        e.preventDefault();
+        if (e.touches.length > 0) handleCanvasTouch(e.touches[0].clientX);
+      }, { passive: false });
+
+      canvas.addEventListener("touchend", (e) => {
+        if (e.touches.length === 0) clearCanvasTouch();
+        else if (gameState === "PLAYING") handleCanvasTouch(e.touches[0].clientX);
+      });
+      canvas.addEventListener("touchcancel", clearCanvasTouch);
+
+      // Ergonomic bottom Left / Right buttons
+      function bindSteerButton(btn, dir) {
+        const down = (e) => {
+          e.preventDefault();
+          unlockAudio();
+          input[dir] = true;
+          btn.classList.add("active");
+        };
+        const up = (e) => {
+          e.preventDefault();
+          input[dir] = false;
+          btn.classList.remove("active");
+        };
+        btn.addEventListener("mousedown", down);
+        btn.addEventListener("mouseup", up);
+        btn.addEventListener("mouseleave", up);
+        btn.addEventListener("touchstart", down, { passive: false });
+        btn.addEventListener("touchend", up, { passive: false });
+        btn.addEventListener("touchcancel", up, { passive: false });
+      }
+
+      bindSteerButton(btnLeft, "left");
+      bindSteerButton(btnRight, "right");
+
+      muteBtn.addEventListener("click", () => {
+        unlockAudio();
+        isMuted = !isMuted;
+        muteBtn.textContent = isMuted ? "SFX: OFF" : "SFX: ON";
+      });
+
+      // =======================================================================
+      // ANIMATION LOOP (STARTED ON WINDOW LOAD)
+      // =======================================================================
+      let lastTime = 0;
+
+      function gameLoop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+
+        update(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.onload = function () {
+        loadBestScore();
+        initStars();
+        resetGame();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>

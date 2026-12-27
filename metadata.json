@@ -1,0 +1,6 @@
+{
+  "name": "Lambo Moon Jump",
+  "description": "A 1-bit starry night vertical arcade jumper featuring Lambo, cosmic obstacles, power-ups, and an arcade leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

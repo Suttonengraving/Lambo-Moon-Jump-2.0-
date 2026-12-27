@@ -1,0 +1,636 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BookOpen, Trophy, Play, RotateCcw, Check } from 'lucide-react';
+import { FieldGuideModal } from './components/FieldGuideModal';
+import { GameHud } from './components/GameHud';
+import { LeaderboardModal } from './components/LeaderboardModal';
+import { arcadeAudio } from './game/audio';
+import { LamboGameEngine } from './game/engine';
+import {
+  clearPlayerScores,
+  getBestPlayerScore,
+  getRivalAltitudeMarkers,
+  loadLeaderboard,
+  loadSavedCallsign,
+  sanitizeCallsign,
+  submitLeaderboardScore,
+} from './game/leaderboard';
+import { HudSnapshot, LeaderboardEntry } from './game/types';
+
+const INITIAL_HUD: HudSnapshot = {
+  phase: 'TITLE',
+  score: 0,
+  bestScore: 0,
+  altitude: 0,
+  donuts: 0,
+  stomps: 0,
+  combo: 1,
+  comboTimerRatio: 0,
+  zoneName: 'Starry Night',
+  zoneId: 'starry_night',
+  fullMoonReached: false,
+  activePowerUps: [],
+  bannerText: null,
+  runSummary: null,
+};
+
+/**
+ * Bespoke inline SVG title lockup positioned cleanly above the upper-right smiling sliver moon.
+ */
+const TitleLockupSvg: React.FC = () => (
+  <svg
+    viewBox="0 0 360 92"
+    className="w-full max-w-[300px] select-none sm:max-w-[330px]"
+    role="img"
+    aria-label="Lambo Moon Jump"
+  >
+    {/* Subtle star glints around lockup */}
+    <rect x="20" y="10" width="4" height="4" fill="#FFFFFF" opacity="0.7" />
+    <rect x="336" y="12" width="4" height="4" fill="#F5D061" opacity="0.9" />
+    <rect x="344" y="8" width="2" height="2" fill="#FFFFFF" opacity="0.6" />
+    <rect x="36" y="76" width="3" height="3" fill="#8CE8FF" opacity="0.7" />
+
+    {/* Primary pixel-block wordmark: LAMBO */}
+    <text
+      x="180"
+      y="54"
+      textAnchor="middle"
+      fill="#FFFFFF"
+      fontFamily="'Silkscreen', 'Courier New', monospace"
+      fontWeight="700"
+      fontSize="54"
+      letterSpacing="4"
+    >
+      LAMBO
+    </text>
+
+    {/* Crisp hairline rules flanking MOON JUMP */}
+    <line x1="36" y1="78" x2="104" y2="78" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1.5" />
+    <text
+      x="180"
+      y="83"
+      textAnchor="middle"
+      fill="#F5D061"
+      fontFamily="'IBM Plex Mono', monospace"
+      fontWeight="700"
+      fontSize="14"
+      letterSpacing="5"
+    >
+      MOON JUMP
+    </text>
+    <line x1="256" y1="78" x2="324" y2="78" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="1.5" />
+  </svg>
+);
+
+export default function App() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<LamboGameEngine | null>(null);
+
+  const [entries, setEntries] = useState<LeaderboardEntry[]>(() => loadLeaderboard());
+  const [hud, setHud] = useState<HudSnapshot>(() => ({
+    ...INITIAL_HUD,
+    bestScore: getBestPlayerScore(loadLeaderboard()),
+  }));
+  const [isMusicMuted, setIsMusicMuted] = useState<boolean>(() => arcadeAudio.isMusicMuted());
+  const [isSfxMuted, setIsSfxMuted] = useState<boolean>(() => arcadeAudio.isSfxMuted());
+
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showFieldGuide, setShowFieldGuide] = useState(false);
+  const [hoveringTitleLambo, setHoveringTitleLambo] = useState(false);
+  const [callsign, setCallsign] = useState<string>(() => loadSavedCallsign());
+  const [savedRunInfo, setSavedRunInfo] = useState<{
+    entryId: string;
+    rank: number;
+    dailyRank: number;
+    isDailyDonutChamp: boolean;
+  } | null>(null);
+
+  // Sync updated leaderboard rivals into running engine
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setRivalMarkers(getRivalAltitudeMarkers(entries));
+    engine.setBestScore(getBestPlayerScore(entries));
+  }, [entries]);
+
+  // Mount 60fps canvas engine once in isolated ref & arm intro soundtrack
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const initialEntries = loadLeaderboard();
+    const initialBest = getBestPlayerScore(initialEntries);
+    const engine = new LamboGameEngine(
+      canvas,
+      (snapshot) => {
+        setHud(snapshot);
+      },
+      initialBest,
+      getRivalAltitudeMarkers(initialEntries)
+    );
+    engineRef.current = engine;
+    engine.start();
+
+    // Queue intro music so it starts smoothly on first user gesture (autoplay safe)
+    arcadeAudio.playIntroMusic(false);
+
+    const unlockIntroOnFirstGesture = () => {
+      arcadeAudio.unlock();
+      if (engineRef.current?.getPhase() === 'TITLE') {
+        arcadeAudio.playIntroMusic(false);
+      }
+      window.removeEventListener('pointerdown', unlockIntroOnFirstGesture);
+      window.removeEventListener('keydown', unlockIntroOnFirstGesture);
+    };
+
+    window.addEventListener('pointerdown', unlockIntroOnFirstGesture);
+    window.addEventListener('keydown', unlockIntroOnFirstGesture);
+
+    const handleResize = () => engine.resize();
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('pointerdown', unlockIntroOnFirstGesture);
+      window.removeEventListener('keydown', unlockIntroOnFirstGesture);
+      arcadeAudio.stopAllMusic();
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  const handleStartRun = useCallback(() => {
+    setSavedRunInfo(null);
+    setShowLeaderboard(false);
+    setShowFieldGuide(false);
+    setHoveringTitleLambo(false);
+    engineRef.current?.startNewRun();
+  }, []);
+
+  const handleTogglePause = useCallback(() => {
+    engineRef.current?.togglePause();
+  }, []);
+
+  const handleToggleMusicMute = useCallback(() => {
+    const next = arcadeAudio.toggleMusicMute();
+    setIsMusicMuted(next);
+  }, []);
+
+  const handleToggleSfxMute = useCallback(() => {
+    const next = arcadeAudio.toggleSfxMute();
+    setIsSfxMuted(next);
+  }, []);
+
+  const handleSteerPress = useCallback((dir: 'left' | 'right' | 'down', active: boolean) => {
+    arcadeAudio.unlock();
+    engineRef.current?.setHeldInput(dir, active);
+  }, []);
+
+  const handleSaveScore = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!hud.runSummary || savedRunInfo) return;
+      const result = submitLeaderboardScore({
+        name: callsign,
+        score: hud.runSummary.score,
+        altitude: hud.runSummary.altitude,
+        donuts: hud.runSummary.donuts,
+        stomps: hud.runSummary.stomps,
+        zoneName: hud.runSummary.zoneName,
+      });
+      setCallsign(result.entry.name);
+      setEntries(result.entries);
+      setSavedRunInfo({
+        entryId: result.entry.id,
+        rank: result.rank,
+        dailyRank: result.dailyRank,
+        isDailyDonutChamp: result.isDailyDonutChamp,
+      });
+      arcadeAudio.playMilestone();
+    },
+    [callsign, hud.runSummary, savedRunInfo]
+  );
+
+  const handleClearPlayerScores = useCallback(() => {
+    const reset = clearPlayerScores();
+    setEntries(reset);
+    setSavedRunInfo(null);
+  }, []);
+
+  // Keyboard controls & window blur hygiene
+  useEffect(() => {
+    const isTypingInInput = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingInInput(e.target)) return;
+
+      const engine = engineRef.current;
+      if (!engine) return;
+
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        engine.setHeldInput('left', true);
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        engine.setHeldInput('right', true);
+      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        engine.setHeldInput('down', true);
+      } else if (e.key === 'n' || e.key === 'N') {
+        handleToggleMusicMute();
+      } else if (e.key === 'm' || e.key === 'M') {
+        handleToggleSfxMute();
+      } else if (e.key === 'Escape') {
+        if (showLeaderboard) {
+          setShowLeaderboard(false);
+        } else if (showFieldGuide) {
+          setShowFieldGuide(false);
+        } else if (engine.getPhase() === 'PLAYING' || engine.getPhase() === 'PAUSED') {
+          engine.togglePause();
+        }
+      } else if (e.key === 'p' || e.key === 'P') {
+        if (!showLeaderboard && !showFieldGuide) {
+          engine.togglePause();
+        }
+      } else if (e.key === ' ' || e.key === 'Enter') {
+        if (showLeaderboard || showFieldGuide) return;
+        const phase = engine.getPhase();
+        if (phase === 'TITLE' || phase === 'GAMEOVER') {
+          e.preventDefault();
+          handleStartRun();
+        } else if (phase === 'PAUSED') {
+          e.preventDefault();
+          engine.togglePause();
+        }
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        engine.setHeldInput('left', false);
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        engine.setHeldInput('right', false);
+      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        engine.setHeldInput('down', false);
+      }
+    };
+
+    const onBlur = () => {
+      engineRef.current?.clearHeldInputs();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        engineRef.current?.pauseIfPlaying();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [
+    handleStartRun,
+    handleToggleMusicMute,
+    handleToggleSfxMute,
+    showFieldGuide,
+    showLeaderboard,
+  ]);
+
+  // Title Screen Lambo poke ("baa!" with 2s cooldown) & active-play touch steering
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (hud.phase !== 'TITLE' || showLeaderboard || showFieldGuide) {
+      if (hoveringTitleLambo) setHoveringTitleLambo(false);
+      return;
+    }
+    const over = engineRef.current?.isPointOnTitleLambo(e.clientX, e.clientY) ?? false;
+    if (over !== hoveringTitleLambo) {
+      setHoveringTitleLambo(over);
+    }
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (hud.phase === 'TITLE' && !showLeaderboard && !showFieldGuide) {
+      arcadeAudio.unlock();
+      engineRef.current?.pokeTitleLambo(e.clientX, e.clientY);
+    }
+  };
+
+  const handleCanvasTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    arcadeAudio.unlock();
+    if (hud.phase === 'TITLE' && !showLeaderboard && !showFieldGuide) {
+      if (e.touches.length > 0) {
+        engineRef.current?.pokeTitleLambo(e.touches[0].clientX, e.touches[0].clientY);
+      }
+      return;
+    }
+    if (hud.phase !== 'PLAYING') return;
+    if (e.touches.length > 0) {
+      engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
+    }
+  };
+
+  const handleCanvasTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (hud.phase !== 'PLAYING') return;
+    if (e.touches.length > 0) {
+      engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
+    }
+  };
+
+  const handleCanvasTouchEnd = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length === 0) {
+      engineRef.current?.setTouchSide(null);
+    } else if (hud.phase === 'PLAYING') {
+      engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
+    }
+  };
+
+  return (
+    <main className="relative h-dvh w-screen overflow-hidden bg-[#050608] text-white">
+      {/* Isolated Full-Viewport 60fps Starry Night Canvas */}
+      <canvas
+        ref={canvasRef}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerDown={handleCanvasPointerDown}
+        onTouchStart={handleCanvasTouchStart}
+        onTouchMove={handleCanvasTouchMove}
+        onTouchEnd={handleCanvasTouchEnd}
+        onTouchCancel={() => engineRef.current?.setTouchSide(null)}
+        className={`pixel-canvas fixed inset-0 h-full w-full touch-none ${
+          hoveringTitleLambo && hud.phase === 'TITLE' ? 'cursor-pointer' : 'cursor-default'
+        }`}
+      />
+
+      {/* Perimeter Low-Occlusion HUD */}
+      <GameHud
+        hud={hud}
+        isMusicMuted={isMusicMuted}
+        isSfxMuted={isSfxMuted}
+        onToggleMusicMute={handleToggleMusicMute}
+        onToggleSfxMute={handleToggleSfxMute}
+        onTogglePause={handleTogglePause}
+        onSteerPress={handleSteerPress}
+      />
+
+      {/* TITLE SCREEN OVERLAY — Title lockup sits cleanly ABOVE the upper-right smiling sliver moon */}
+      {hud.phase === 'TITLE' && (
+        <div className="pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-between px-4 pt-11 pb-6 sm:pt-4 sm:pb-8">
+          <div className="flex flex-col items-center text-center">
+            <div className="pointer-events-auto">
+              <TitleLockupSvg />
+            </div>
+
+            {/* Spacer keeps the upper-right smiling sliver moon completely unobstructed below the title */}
+            <div className="pointer-events-auto mt-20 flex flex-col items-center gap-3 sm:mt-24">
+              <button
+                type="button"
+                onClick={handleStartRun}
+                className="flex items-center justify-center gap-2.5 border-2 border-white bg-white px-9 py-3.5 font-display text-base font-bold tracking-wider text-black transition-colors hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white whitespace-nowrap"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                START GAME
+              </button>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowLeaderboard(true)}
+                  className="flex items-center gap-2 border border-white/35 bg-[#050608]/90 px-4 py-2 font-mono text-xs font-semibold text-white transition-colors hover:border-white hover:bg-white hover:text-black whitespace-nowrap"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-[#F5D061]" />
+                  Leaderboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFieldGuide(true)}
+                  className="flex items-center gap-2 border border-white/35 bg-[#050608]/90 px-4 py-2 font-mono text-xs font-semibold text-white transition-colors hover:border-white hover:bg-white hover:text-black whitespace-nowrap"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-[#8CE8FF]" />
+                  Field Guide
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Single Flat Control-Hint Line */}
+          <p className="font-mono text-[11px] tracking-wide text-white/65 sm:text-xs">
+            A / D or &larr; &rarr; Steer · &darr; Fast Drop · P Pause · N Music · M SFX
+          </p>
+        </div>
+      )}
+
+      {/* PAUSE MODAL */}
+      {hud.phase === 'PAUSED' && !showLeaderboard && !showFieldGuide && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#050608]/85 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Game Paused"
+        >
+          <div className="w-full max-w-xs border-2 border-white bg-[#080A0F] p-6 text-center">
+            <h2 className="font-display text-2xl tracking-wider text-white">PAUSED</h2>
+            <p className="mt-1.5 font-mono text-xs text-white/60 tabular-nums">
+              {hud.score.toLocaleString()} pts · {hud.altitude.toLocaleString()}m · {hud.zoneName}
+            </p>
+
+            <div className="mt-6 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={handleTogglePause}
+                className="flex w-full items-center justify-center gap-2 border-2 border-white bg-white py-3 font-mono text-sm font-bold text-black transition-colors hover:bg-black hover:text-white"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                Resume
+              </button>
+              <button
+                type="button"
+                onClick={handleStartRun}
+                className="flex w-full items-center justify-center gap-2 border border-white/35 py-2.5 font-mono text-xs font-semibold text-white transition-colors hover:border-white hover:bg-white hover:text-black"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restart Run
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowFieldGuide(true)}
+                  className="border border-white/30 py-2 font-mono text-xs text-white/80 transition-colors hover:border-white hover:text-white"
+                >
+                  Field Guide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowLeaderboard(true)}
+                  className="border border-white/30 py-2 font-mono text-xs text-white/80 transition-colors hover:border-white hover:text-white"
+                >
+                  Leaderboard
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.returnToTitle()}
+                className="mt-1 py-1.5 font-mono text-xs text-white/55 transition-colors hover:text-white"
+              >
+                Back to Title
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GAME OVER MODAL WITH INLINE LEADERBOARD SUBMISSION */}
+      {hud.phase === 'GAMEOVER' && hud.runSummary && !showLeaderboard && !showFieldGuide && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#050608]/88 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Game Over"
+        >
+          <div className="w-full max-w-sm border-2 border-white bg-[#080A0F] p-6">
+            <div className="text-center">
+              <h2 className="font-display text-2xl tracking-wider text-white sm:text-3xl">
+                GAME OVER
+              </h2>
+              <p className="mt-1 font-mono text-xs text-white/65">
+                {hud.runSummary.fullMoonReached ? 'Full Moon reached · ' : ''}
+                {hud.runSummary.causeOfFall}
+              </p>
+            </div>
+
+            {/* Crisp Unboxed Stat Breakdown */}
+            <div className="mt-5 border-y border-white/20 py-4 font-mono text-sm">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs text-white/60">Final Score</span>
+                <span className="text-2xl font-bold text-[#F5D061] tabular-nums">
+                  {hud.runSummary.score.toLocaleString()}
+                </span>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-white/55">Altitude</span>
+                  <span className="font-semibold tabular-nums">
+                    {hud.runSummary.altitude.toLocaleString()}m
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/55">Donuts</span>
+                  <span className="font-semibold tabular-nums">{hud.runSummary.donuts}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/55">Stomps</span>
+                  <span className="font-semibold tabular-nums">{hud.runSummary.stomps}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/55">Max Streak</span>
+                  <span className="font-semibold tabular-nums">x{hud.runSummary.maxCombo}</span>
+                </div>
+              </div>
+
+              <div className="mt-2.5 flex justify-between border-t border-white/10 pt-2.5 text-xs">
+                <span className="text-white/55">Highest Zone</span>
+                <span className="font-semibold text-white">{hud.runSummary.zoneName}</span>
+              </div>
+            </div>
+
+            {/* Save Score to Leaderboard */}
+            <div className="mt-4">
+              {savedRunInfo ? (
+                <div className="flex items-center justify-between border border-[#8CE8FF]/50 bg-[#8CE8FF]/10 px-3 py-2.5 font-mono text-xs">
+                  <span className="flex items-center gap-2 text-[#8CE8FF]">
+                    <Check className="h-4 w-4 shrink-0" />
+                    <span>
+                      Saved #{savedRunInfo.dailyRank} Today
+                      {savedRunInfo.isDailyDonutChamp ? ' · Donut Champ!' : ''}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowLeaderboard(true)}
+                    className="font-bold text-white underline underline-offset-4 hover:text-[#F5D061] whitespace-nowrap"
+                  >
+                    View Board
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSaveScore} className="flex gap-2">
+                  <label htmlFor="callsign-input" className="sr-only">
+                    Arcade Callsign
+                  </label>
+                  <input
+                    id="callsign-input"
+                    type="text"
+                    maxLength={10}
+                    value={callsign}
+                    onChange={(e) => setCallsign(e.target.value.toUpperCase())}
+                    onBlur={() => setCallsign(sanitizeCallsign(callsign))}
+                    placeholder="CALLSIGN"
+                    className="min-w-0 flex-1 border border-white/40 bg-black px-3 py-2 font-mono text-xs font-bold tracking-wider text-white uppercase placeholder:text-white/35 focus:border-white focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="border border-white/80 bg-black px-3.5 py-2 font-mono text-xs font-bold text-white transition-colors hover:bg-white hover:text-black whitespace-nowrap"
+                  >
+                    Save Score
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* Primary Restart & Secondary Actions */}
+            <div className="mt-5 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={handleStartRun}
+                className="flex w-full items-center justify-center gap-2 border-2 border-white bg-white py-3 font-display text-sm font-bold tracking-wider text-black transition-colors hover:bg-black hover:text-white"
+              >
+                <RotateCcw className="h-4 w-4" />
+                PLAY AGAIN
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowLeaderboard(true)}
+                  className="flex items-center justify-center gap-1.5 border border-white/30 py-2 font-mono text-xs text-white/85 transition-colors hover:border-white hover:text-white"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-[#F5D061]" />
+                  Leaderboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.returnToTitle()}
+                  className="border border-white/30 py-2 font-mono text-xs text-white/75 transition-colors hover:border-white hover:text-white"
+                >
+                  Title Screen
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LEADERBOARD MODAL */}
+      {showLeaderboard && (
+        <LeaderboardModal
+          entries={entries}
+          highlightId={savedRunInfo?.entryId}
+          onClose={() => setShowLeaderboard(false)}
+          onClearPlayerScores={handleClearPlayerScores}
+        />
+      )}
+
+      {/* FIELD GUIDE MODAL */}
+      {showFieldGuide && <FieldGuideModal onClose={() => setShowFieldGuide(false)} />}
+    </main>
+  );
+}

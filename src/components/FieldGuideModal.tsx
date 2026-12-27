@@ -1,0 +1,302 @@
+import React, { useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  SPRITE_BAT_A,
+  SPRITE_GOLD_DONUT,
+  SPRITE_MAGNET,
+  SPRITE_METEOR,
+  SPRITE_MINE,
+  SPRITE_PROPELLER,
+  SPRITE_ROCKET,
+  SPRITE_SHIELD,
+  SPRITE_SLOWMO,
+  SPRITE_SPRING_COILED,
+  SPRITE_STORM_CLOUD_CHARGED,
+  SPRITE_TRAMPOLINE,
+  SPRITE_UFO,
+  SPRITE_VORTEX,
+  SpriteMatrix,
+} from '../game/sprites';
+import { PixelSpriteIcon } from './PixelSpriteIcon';
+
+type GuideTab = 'powerups' | 'obstacles' | 'platforms';
+
+interface GuideItem {
+  name: string;
+  subtitle: string;
+  description: string;
+  sprite?: SpriteMatrix;
+  swatch?: 'static' | 'moving' | 'fragile' | 'phase' | 'ice' | 'conveyor';
+}
+
+const POWERUPS: GuideItem[] = [
+  {
+    name: 'Wool Bubble Shield',
+    subtitle: 'Absorbs 1 hit or bottom fall',
+    description:
+      'Wraps Lambo in a lunar bubble that shatters any obstacle on contact or saves you with a mega-bounce if you slip off screen.',
+    sprite: SPRITE_SHIELD,
+  },
+  {
+    name: 'Rocket Jetpack',
+    subtitle: '2.2s boost · Invulnerable',
+    description:
+      'Blasts straight upward through hazards and spawns a trail of donuts ahead of your flight path.',
+    sprite: SPRITE_ROCKET,
+  },
+  {
+    name: 'Propeller Beanie',
+    subtitle: '3.3s flight · Full steering',
+    description:
+      'Straps a spinning propeller onto Lambo for smooth, steerable climb speed while knocking away obstacles.',
+    sprite: SPRITE_PROPELLER,
+  },
+  {
+    name: 'Donut Magnet',
+    subtitle: '8.5s aura · Bonus value',
+    description:
+      'Pulls every nearby donut directly into Lambo and boosts each regular donut from 50 to 65 base points.',
+    sprite: SPRITE_MAGNET,
+  },
+  {
+    name: 'Lunar Hourglass',
+    subtitle: '6.5s slow-mo · 2x score',
+    description:
+      'Slows all hazards, meteors, and moving platforms while keeping Lambo agile and doubling donut and stomp points.',
+    sprite: SPRITE_SLOWMO,
+  },
+  {
+    name: 'Lunar Trampoline & Springs',
+    subtitle: 'High launch · Flip bonus',
+    description:
+      'Springs launch you skyward; wide gold trampolines trigger a 360-degree somersault with a +75 flip bonus.',
+    sprite: SPRITE_TRAMPOLINE,
+  },
+  {
+    name: 'Golden Star Donut',
+    subtitle: '2x donuts · +120 base pts',
+    description:
+      'Rare gold donuts count double toward your tally and multiply with your active combo streak up to 5x.',
+    sprite: SPRITE_GOLD_DONUT,
+  },
+];
+
+const OBSTACLES: GuideItem[] = [
+  {
+    name: 'Night Bat',
+    subtitle: '180m+ · Stompable (+100)',
+    description:
+      'Flaps horizontally in a wave. Land on its back from above to crush it for a high bounce and combo points.',
+    sprite: SPRITE_BAT_A,
+  },
+  {
+    name: 'Storm Cloud',
+    subtitle: '320m+ · Lightning telegraph',
+    description:
+      'Charges with yellow sparks before firing a bolt straight down. Safe to bounce on top while uncharged.',
+    sprite: SPRITE_STORM_CLOUD_CHARGED,
+  },
+  {
+    name: 'Lunar UFO',
+    subtitle: '550m+ · Tractor beam · Stompable (+150)',
+    description:
+      'Sweeps the sky with a glowing pull beam beneath it. Steer away from the beam or stomp its dome from above.',
+    sprite: SPRITE_UFO,
+  },
+  {
+    name: 'Falling Meteor',
+    subtitle: '700m+ · Top-edge warning',
+    description:
+      'Flashes a red warning marker at the top edge for nearly a second before streaking down. Graze past for a +35 Close bonus.',
+    sprite: SPRITE_METEOR,
+  },
+  {
+    name: 'Spiked Lunar Mine',
+    subtitle: '950m+ · Orbiting · Unstompable',
+    description:
+      'Orbits in small ellipses with red-tipped spikes on every side. Steer around it or smash it with a shield or boost.',
+    sprite: SPRITE_MINE,
+  },
+  {
+    name: 'Void Vortex',
+    subtitle: '1,100m+ · Gravity well',
+    description:
+      'Swirling mini black hole with a dotted gravity ring that bends your arc inward. Avoid the dark center core.',
+    sprite: SPRITE_VORTEX,
+  },
+];
+
+const PLATFORMS: GuideItem[] = [
+  {
+    name: 'Cloud & Drifting Ledges',
+    subtitle: '0m+ · Solid footing',
+    description:
+      'Standard white clouds stay still; dashed-core clouds drift side to side across the shaft.',
+    swatch: 'moving',
+  },
+  {
+    name: 'Cracked Cloud',
+    subtitle: '210m+ · Single bounce',
+    description:
+      'Shatters into pixel dust the moment you bounce off it. Always plan your next landing.',
+    swatch: 'fragile',
+  },
+  {
+    name: 'Phase Cloud',
+    subtitle: '380m+ · Blinking',
+    description:
+      'Flickers as a warning before turning into an intangible dotted outline, then phases back in.',
+    swatch: 'phase',
+  },
+  {
+    name: 'Ice Ledge',
+    subtitle: '480m+ · Higher jump + slide',
+    description:
+      'Crystalline blue ledge with icicles underneath. Gives extra jump height and slippery horizontal glide.',
+    swatch: 'ice',
+  },
+  {
+    name: 'Wind Conveyor',
+    subtitle: '820m+ · Directional push',
+    description:
+      'Gold chevrons show the push direction. Bouncing on it boosts your sideways velocity across the lane.',
+    swatch: 'conveyor',
+  },
+];
+
+const PlatformPreview: React.FC<{ kind: NonNullable<GuideItem['swatch']> }> = ({ kind }) => {
+  if (kind === 'fragile') {
+    return (
+      <div className="flex w-12 items-center justify-between gap-1">
+        <span className="h-2 w-3 bg-white" />
+        <span className="h-2 w-3 translate-y-1 bg-white" />
+        <span className="h-2 w-3 bg-white" />
+      </div>
+    );
+  }
+  if (kind === 'phase') {
+    return <div className="h-3 w-12 border border-dashed border-white/70 bg-white/15" />;
+  }
+  if (kind === 'ice') {
+    return (
+      <div className="flex flex-col items-center">
+        <div className="h-2.5 w-12 bg-[#8CE8FF]" />
+        <div className="flex w-10 justify-between">
+          <span className="h-2 w-1 bg-[#8CE8FF]" />
+          <span className="h-2.5 w-1 bg-[#8CE8FF]" />
+          <span className="h-1.5 w-1 bg-[#8CE8FF]" />
+        </div>
+      </div>
+    );
+  }
+  if (kind === 'conveyor') {
+    return (
+      <div className="flex h-3 w-12 items-center justify-center gap-1 border border-white bg-black font-mono text-[9px] font-bold text-[#F5D061]">
+        &gt;&gt;&gt;
+      </div>
+    );
+  }
+  return (
+    <div className="flex h-3 w-12 items-center justify-center gap-1 bg-white px-1">
+      <span className="h-1 w-1.5 bg-black" />
+      <span className="h-1 w-1.5 bg-black" />
+      <span className="h-1 w-1.5 bg-black" />
+    </div>
+  );
+};
+
+interface FieldGuideModalProps {
+  onClose: () => void;
+}
+
+export const FieldGuideModal: React.FC<FieldGuideModalProps> = ({ onClose }) => {
+  const [tab, setTab] = useState<GuideTab>('powerups');
+  const items = tab === 'powerups' ? POWERUPS : tab === 'obstacles' ? OBSTACLES : PLATFORMS;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#050608]/90 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Lunar Field Guide"
+    >
+      <div className="flex max-h-[86vh] w-full max-w-xl flex-col border-2 border-white bg-[#080A0F] text-white">
+        <div className="flex items-center justify-between border-b border-white/20 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <PixelSpriteIcon matrix={SPRITE_SPRING_COILED} size={22} />
+            <h2 className="font-display text-lg tracking-wide">Field Guide</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-9 w-9 items-center justify-center border border-white/30 text-white/80 transition-colors hover:border-white hover:bg-white hover:text-black"
+            aria-label="Close field guide"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Category Tabs */}
+        <div className="flex items-center gap-1 border-b border-white/15 px-5 py-3">
+          {(
+            [
+              ['powerups', 'Power-Ups (7)'],
+              ['obstacles', 'Obstacles (6)'],
+              ['platforms', 'Platforms (5)'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`px-3 py-1.5 font-mono text-xs font-semibold whitespace-nowrap transition-colors ${
+                tab === id
+                  ? 'bg-white text-black'
+                  : 'border border-white/20 text-white/70 hover:border-white/60 hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Items List */}
+        <div className="arcade-scroll flex-1 divide-y divide-white/10 overflow-y-auto px-5 py-2">
+          {items.map((item) => (
+            <div key={item.name} className="flex items-start gap-4 py-3.5">
+              <div className="flex h-12 w-14 shrink-0 items-center justify-center border border-white/20 bg-black">
+                {item.sprite ? (
+                  <PixelSpriteIcon matrix={item.sprite} size={32} />
+                ) : item.swatch ? (
+                  <PlatformPreview kind={item.swatch} />
+                ) : null}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <h3 className="font-mono text-sm font-bold text-white">{item.name}</h3>
+                  <span className="font-mono text-[11px] text-white/55">{item.subtitle}</span>
+                </div>
+                <p className="mt-1 font-sans text-xs leading-relaxed text-white/75">
+                  {item.description}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-white/20 px-5 py-3.5">
+          <span className="font-mono text-[11px] text-white/55">
+            Tip: Hold ↓ / S to fast-drop onto springs or enemies
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="border-2 border-white bg-white px-5 py-2 font-mono text-xs font-bold text-black transition-colors hover:bg-black hover:text-white whitespace-nowrap"
+          >
+            Got It
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
