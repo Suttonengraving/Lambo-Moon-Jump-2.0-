@@ -104,3 +104,33 @@ export interface RivalMarker {
   score: number;
   passed: boolean;
 }
+
+export interface GameSettings {
+  musicVolume: number; // 0..1
+  sfxVolume: number; // 0..1
+  levelTempo: number; // 0.72..1.0 (default 0.84)
+  mysticalEchoEnabled: boolean;
+  screenShakeEnabled: boolean;
+}
+
+export interface PlayStats {
+  totalPlays: number;
+  modernPlays: number;
+  classicPlays: number;
+  lastPlayedAt: number | null;
+}
+
+export interface FeedbackEntry {
+  id: string;
+  name: string;
+  message: string;
+  createdAt: number;
+  bestScoreSnapshot: number;
+}
+
+export interface SlidesDeckMeta {
+  presentationId: string;
+  title: string;
+  url: string;
+  lastSyncedAt: number;
+}

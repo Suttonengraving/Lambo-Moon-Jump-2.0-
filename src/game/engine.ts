@@ -246,6 +246,9 @@ export class LamboGameEngine {
   private nextObstacleId = 1;
   private meteorCooldown = 4.5;
   private shootingStarCooldown = 3.0;
+  private pruneAccum = 0;
+  private gameOverAtMs = 0;
+  private screenShakeEnabled = true;
 
   // Lambo PNG sprite + Title Screen interactive "baa!" state
   private lamboSpriteImg: HTMLImageElement | null = null;
@@ -369,6 +372,17 @@ export class LamboGameEngine {
       ...m,
       passed: this.maxAltitude >= m.altitude,
     }));
+  }
+
+  public setScreenShakeEnabled(enabled: boolean): void {
+    this.screenShakeEnabled = enabled;
+    if (!enabled) {
+      this.shakeIntensity = 0;
+    }
+  }
+
+  public canRestartFromGameOver(): boolean {
+    return performance.now() - this.gameOverAtMs >= 650;
   }
 
   public resize(): void {
@@ -681,6 +695,7 @@ export class LamboGameEngine {
   }
 
   private triggerShake(intensity: number): void {
+    if (!this.screenShakeEnabled) return;
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
   }
 
@@ -1006,9 +1021,9 @@ export class LamboGameEngine {
       this.lambo.hasShield = false;
       this.lambo.invulnTimer = 1.1;
       this.lambo.vy = JUMP_VEL * 1.15;
-      this.lambo.flashTimer = 0.25;
+      this.lambo.flashTimer = this.screenShakeEnabled ? 0.25 : 0;
       obs.defeated = true;
-      this.hitstopTimer = 0.065;
+      this.hitstopTimer = this.screenShakeEnabled ? 0.065 : 0;
       this.triggerShake(8);
       arcadeAudio.playShieldSave();
       this.spawnParticles(
@@ -1032,7 +1047,8 @@ export class LamboGameEngine {
   private endRun(causeOfFall: string): void {
     if (this.phase === 'GAMEOVER') return;
     this.phase = 'GAMEOVER';
-    this.hitstopTimer = 0.07;
+    this.gameOverAtMs = performance.now();
+    this.hitstopTimer = 0;
     this.triggerShake(9);
     this.clearHeldInputs();
     this.updateScoreTracking();
@@ -1494,6 +1510,7 @@ export class LamboGameEngine {
           this.lambo.y + 8 < boltBottom
         ) {
           this.handleObstacleCollision(obs, 'Zapped by a Storm Cloud');
+          if (this.phase !== 'PLAYING') return;
           continue;
         }
       }
@@ -1528,7 +1545,7 @@ export class LamboGameEngine {
           this.lambo.vy = STOMP_VEL;
           this.lambo.squishTimer = 0.14;
           this.lambo.stretchTimer = 0.18;
-          this.hitstopTimer = 0.045;
+          this.hitstopTimer = this.screenShakeEnabled ? 0.045 : 0;
           this.triggerShake(4.5);
           arcadeAudio.playStomp();
 
@@ -1557,6 +1574,7 @@ export class LamboGameEngine {
           mine: 'Hit a Spiked Lunar Mine',
         };
         this.handleObstacleCollision(obs, causeMap[obs.kind]);
+        if (this.phase !== 'PLAYING') return;
       } else if (
         !obs.nearMissed &&
         (obs.kind === 'meteor' || obs.kind === 'mine') &&
@@ -1615,12 +1633,16 @@ export class LamboGameEngine {
       this.updateScoreTracking();
     }
 
-    // Generate ahead & prune behind
+    // Generate ahead & periodically prune behind (avoids 3 array allocations per frame)
     this.generateWorldUpTo(this.cameraY - SHAFT_H * 1.25);
-    const pruneY = this.cameraY + SHAFT_H + 140;
-    this.platforms = this.platforms.filter((p) => !p.broken && p.y < pruneY);
-    this.donuts = this.donuts.filter((d) => !d.collected && d.y < pruneY);
-    this.obstacles = this.obstacles.filter((o) => !o.defeated && o.y < pruneY + 80);
+    this.pruneAccum += dt;
+    if (this.pruneAccum >= 0.25) {
+      this.pruneAccum = 0;
+      const pruneY = this.cameraY + SHAFT_H + 140;
+      this.platforms = this.platforms.filter((p) => !p.broken && p.y < pruneY);
+      this.donuts = this.donuts.filter((d) => !d.collected && d.y < pruneY);
+      this.obstacles = this.obstacles.filter((o) => !o.defeated && o.y < pruneY + 80);
+    }
 
     // Update pooled particles
     for (let i = 0; i < this.particles.length; i++) {
@@ -1971,21 +1993,61 @@ export class LamboGameEngine {
   }
 
   private drawPixelMoon(ctx: CanvasRenderingContext2D): void {
-    // Upper-right sky, cleanly below the Title text band on Title Screen;
-    // waxes smoothly from a goofy smiling sliver crescent into a smiling Full Moon at 1,200m
+    // Expressive smiling moon that watches Lambo as he climbs,
+    // and changes its view (shifting perspective & looking upward with a proud smile)
+    // once Lambo moves past it!
     const progress =
       this.phase === 'TITLE' ? 0 : Math.min(1, this.maxAltitude / 1200);
+    const pastMoon = this.phase !== 'TITLE' && this.maxAltitude >= 1200;
+    const pastProgress = pastMoon ? Math.min(1, (this.maxAltitude - 1200) / 800) : 0;
+
     const cx = SHAFT_W - 64;
-    const cy = this.phase === 'TITLE' ? 172 : Math.round(122 + progress * 74);
+    // Gently drifts lower as Lambo climbs past it into Deep Cosmos
+    const cy =
+      this.phase === 'TITLE'
+        ? 172
+        : Math.round(122 + progress * 74 + pastProgress * 46);
     const r = 36;
     const px = 3;
 
-    // Shadow circle carves a sleek sliver crescent at progress=0 and glides away by 1,200m
+    // Determine Lambo's live screen position so the moon watches him!
+    let targetX = SHAFT_W / 2;
+    let targetY = 480;
+    if (this.phase === 'TITLE') {
+      const b = this.getTitleLamboBounds();
+      targetX = b.x + b.w / 2;
+      targetY = b.y + b.h / 2;
+    } else if (this.lambo) {
+      targetX = this.lambo.x + LAMBO_W / 2;
+      targetY = this.lambo.y - this.cameraY + LAMBO_H / 2;
+    }
+
+    const dxToLambo = targetX - cx;
+    const dyToLambo = targetY - cy;
+    const lamboAboveMoon = this.phase !== 'TITLE' && (dyToLambo < -12 || pastMoon);
+
+    // Subtle gaze offset (snaps cleanly to 3px pixel grid)
+    const lookX =
+      dxToLambo < -45 ? -px : dxToLambo > 45 ? px : 0;
+    const lookY = lamboAboveMoon
+      ? -px
+      : dyToLambo > 55
+      ? px
+      : 0;
+
+    // Shadow carves a crisp sliver crescent initially, waxes to Full Moon by 1,200m,
+    // then shifts to a subtle bottom-rim crescent perspective once Lambo climbs above it!
     const shadowShiftX = 14 + progress * (r * 2 + 10);
     const shadowR = 32;
 
     const isLit = (x: number, y: number): boolean => {
       if (x * x + y * y > r * r) return false;
+      if (pastMoon) {
+        // Subtle "viewed from above" lunar orbit rim once Lambo moves past the moon
+        const orbitShadowY = y - (r * 2 - pastProgress * 18);
+        const orbitShadowX = x + 6;
+        return orbitShadowX * orbitShadowX + orbitShadowY * orbitShadowY >= (r - 2) * (r - 2);
+      }
       const sdx = x - shadowShiftX;
       const sdy = y;
       return sdx * sdx + sdy * sdy >= shadowR * shadowR;
@@ -2000,8 +2062,6 @@ export class LamboGameEngine {
       }
     }
 
-    // Small black pixel eye & goofy Lambo smile tucked directly on the lit sliver face,
-    // gradually expanding into a cheerful two-eyed Full Moon grin as it fills!
     const faceShiftX = Math.round(progress * 15);
     const putFacePx = (ox: number, oy: number, w = px, h = px) => {
       const fx = ox + faceShiftX;
@@ -2011,28 +2071,54 @@ export class LamboGameEngine {
     };
 
     ctx.fillStyle = '#000000';
-    // Small black pixel eye on the sliver face
-    putFacePx(-27, -9, px, px);
 
-    // Second matching pixel eye appears smoothly once moon waxes past half-full
-    if (progress > 0.52) {
-      putFacePx(-9, -9, px, px);
-    }
+    if (lamboAboveMoon && progress > 0.55) {
+      // PAST-THE-MOON VIEW: Moon tilts its gaze upward, smiling warmly up at Lambo!
+      const eyeY = -15 + lookY;
+      // Two bright watching pixel eyes shifted toward Lambo
+      putFacePx(-21 + lookX, eyeY, px, px);
+      putFacePx(-6 + lookX, eyeY, px, px);
+      // Tiny happy eyebrow / brow lift when looking way up
+      putFacePx(-24 + lookX, eyeY - px, px, px);
+      putFacePx(-3 + lookX, eyeY - px, px, px);
 
-    // Goofy Lambo smile: crooked upturned pixel grin right beneath the eye
-    putFacePx(-30, 3, px, px);
-    putFacePx(-27, 6, px, px);
-    putFacePx(-24, 6, px, px);
-    putFacePx(-21, 3, px, px);
-    // Cheeky little goofy corner uptick!
-    putFacePx(-18, 0, px, px);
+      // Big proud upturned smile watching Lambo soar overhead
+      const smY = -3;
+      putFacePx(-24, smY, px, px);
+      putFacePx(-21, smY + px, px, px);
+      putFacePx(-18, smY + px * 2, px, px);
+      putFacePx(-15, smY + px * 2, px, px);
+      putFacePx(-12, smY + px * 2, px, px);
+      putFacePx(-9, smY + px, px, px);
+      putFacePx(-6, smY, px, px);
+      putFacePx(-3, smY - px, px, px);
+    } else {
+      // SLIVER / WAXING WATCHING VIEW:
+      // Crisp pixel eye(s) tracking Lambo + warm, clearly readable curved smile!
+      const eyeY = -12 + lookY;
+      putFacePx(-27 + Math.min(0, lookX), eyeY, px, px);
 
-    // Extra cheerful width when waxing toward Full Moon
-    if (progress > 0.65) {
+      // Second matching watching eye appears once moon waxes past half-full
+      if (progress > 0.52) {
+        putFacePx(-9 + lookX, eyeY, px, px);
+      }
+
+      // Warm, unmistakable curved pixel smile with cheeky upturned corners
+      putFacePx(-30, 0, px, px);
+      putFacePx(-30, 3, px, px);
+      putFacePx(-27, 6, px, px);
+      putFacePx(-24, 9, px, px);
+      putFacePx(-21, 9, px, px);
       putFacePx(-18, 6, px, px);
-      putFacePx(-15, 6, px, px);
-      putFacePx(-12, 3, px, px);
-      putFacePx(-9, 0, px, px);
+      putFacePx(-15, 3, px, px);
+
+      // Wider cheerful grin as moon fills toward Full Moon
+      if (progress > 0.62) {
+        putFacePx(-15, 9, px, px);
+        putFacePx(-12, 6, px, px);
+        putFacePx(-9, 3, px, px);
+        putFacePx(-6, 0, px, px);
+      }
     }
   }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pause, Play, Volume2, VolumeX, Music, ArrowDown } from 'lucide-react';
+import { Pause, Play, Volume2, VolumeX, Music, ArrowDown, Settings } from 'lucide-react';
 import {
   SPRITE_DONUT,
   SPRITE_MAGNET,
@@ -19,6 +19,7 @@ interface GameHudProps {
   onToggleMusicMute: () => void;
   onToggleSfxMute: () => void;
   onTogglePause: () => void;
+  onOpenSettings: () => void;
   onSteerPress: (dir: 'left' | 'right' | 'down', active: boolean) => void;
 }
 
@@ -45,6 +46,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleMusicMute,
   onToggleSfxMute,
   onTogglePause,
+  onOpenSettings,
   onSteerPress,
 }) => {
   const showPlayHud = hud.phase === 'PLAYING' || hud.phase === 'PAUSED';
@@ -201,6 +203,16 @@ export const GameHud: React.FC<GameHudProps> = ({
               <Volume2 className="h-3.5 w-3.5" />
             )}
             <span className="hidden sm:inline">{isSfxMuted ? 'OFF' : 'SFX'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="flex h-10 w-10 items-center justify-center border border-white/40 bg-[#050608] text-white transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            aria-label="Open settings"
+            title="Settings"
+          >
+            <Settings className="h-4 w-4" />
           </button>
         </div>
       </div>

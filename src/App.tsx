@@ -1,9 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Trophy, Play, RotateCcw, Check } from 'lucide-react';
+import {
+  BookOpen,
+  Trophy,
+  Play,
+  RotateCcw,
+  Check,
+  Settings,
+  Download,
+  History,
+  AlertCircle,
+} from 'lucide-react';
+import { ClassicModeOverlay } from './components/ClassicModeOverlay';
 import { FieldGuideModal } from './components/FieldGuideModal';
 import { GameHud } from './components/GameHud';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { SettingsModal } from './components/SettingsModal';
 import { arcadeAudio } from './game/audio';
+import { downloadClassicHtmlWithIcon } from './game/classicExport';
 import { LamboGameEngine } from './game/engine';
 import {
   clearPlayerScores,
@@ -12,9 +25,37 @@ import {
   loadLeaderboard,
   loadSavedCallsign,
   sanitizeCallsign,
+  saveCallsign,
   submitLeaderboardScore,
 } from './game/leaderboard';
-import { HudSnapshot, LeaderboardEntry } from './game/types';
+import {
+  addFeedbackEntry,
+  DEFAULT_SETTINGS,
+  deleteFeedbackEntry,
+  loadFeedback,
+  loadPlayStats,
+  loadSettings,
+  loadSlidesDeckMeta,
+  recordPlay,
+  saveSettings,
+  saveSlidesDeckMeta,
+} from './game/settings';
+import {
+  FeedbackEntry,
+  GameSettings,
+  HudSnapshot,
+  LeaderboardEntry,
+  PlayStats,
+  SlidesDeckMeta,
+} from './game/types';
+import {
+  createTrackerPresentation,
+  getCachedSlidesToken,
+  initGoogleSlidesAuth,
+  signInForGoogleSlides,
+  signOutGoogleSlides,
+  updateTrackerPresentation,
+} from './services/googleSlides';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'TITLE',
@@ -86,6 +127,9 @@ export default function App() {
   const engineRef = useRef<LamboGameEngine | null>(null);
 
   const [entries, setEntries] = useState<LeaderboardEntry[]>(() => loadLeaderboard());
+  const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
+  const [playStats, setPlayStats] = useState<PlayStats>(() => loadPlayStats());
+  const [feedback, setFeedback] = useState<FeedbackEntry[]>(() => loadFeedback());
   const [hud, setHud] = useState<HudSnapshot>(() => ({
     ...INITIAL_HUD,
     bestScore: getBestPlayerScore(loadLeaderboard()),
@@ -95,6 +139,11 @@ export default function App() {
 
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showFieldGuide, setShowFieldGuide] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showClassicMode, setShowClassicMode] = useState(false);
+  const [titleExportState, setTitleExportState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
+    'idle'
+  );
   const [hoveringTitleLambo, setHoveringTitleLambo] = useState(false);
   const [callsign, setCallsign] = useState<string>(() => loadSavedCallsign());
   const [savedRunInfo, setSavedRunInfo] = useState<{
@@ -104,6 +153,30 @@ export default function App() {
     isDailyDonutChamp: boolean;
   } | null>(null);
 
+  // Google Slides OAuth & Deck State (token stays strictly in memory inside googleSlides.ts)
+  const [slidesUser, setSlidesUser] = useState<{
+    email: string | null;
+    displayName: string | null;
+  } | null>(null);
+  const [slidesConnected, setSlidesConnected] = useState(false);
+  const [slidesBusy, setSlidesBusy] = useState(false);
+  const [slidesStatus, setSlidesStatus] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [slidesDeckMeta, setSlidesDeckMeta] = useState<SlidesDeckMeta | null>(() =>
+    loadSlidesDeckMeta()
+  );
+
+  const anyModalOpen = showLeaderboard || showFieldGuide || showSettings || showClassicMode;
+
+  // Apply persisted settings to audio engine & canvas engine whenever settings change
+  useEffect(() => {
+    saveSettings(settings);
+    arcadeAudio.applySettings(settings);
+    engineRef.current?.setScreenShakeEnabled(settings.screenShakeEnabled);
+  }, [settings]);
+
   // Sync updated leaderboard rivals into running engine
   useEffect(() => {
     const engine = engineRef.current;
@@ -112,6 +185,24 @@ export default function App() {
     engine.setBestScore(getBestPlayerScore(entries));
   }, [entries]);
 
+  // Subscribe to Firebase Auth state for Google Slides tracker
+  useEffect(() => {
+    const unsubscribe = initGoogleSlidesAuth(
+      (user) => {
+        setSlidesUser({
+          email: user.email,
+          displayName: user.displayName,
+        });
+        setSlidesConnected(true);
+      },
+      () => {
+        setSlidesUser(null);
+        setSlidesConnected(false);
+      }
+    );
+    return unsubscribe;
+  }, []);
+
   // Mount 60fps canvas engine once in isolated ref & arm intro soundtrack
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -119,6 +210,9 @@ export default function App() {
 
     const initialEntries = loadLeaderboard();
     const initialBest = getBestPlayerScore(initialEntries);
+    const initialSettings = loadSettings();
+    arcadeAudio.applySettings(initialSettings);
+
     const engine = new LamboGameEngine(
       canvas,
       (snapshot) => {
@@ -127,6 +221,7 @@ export default function App() {
       initialBest,
       getRivalAltitudeMarkers(initialEntries)
     );
+    engine.setScreenShakeEnabled(initialSettings.screenShakeEnabled);
     engineRef.current = engine;
     engine.start();
 
@@ -162,12 +257,51 @@ export default function App() {
     setSavedRunInfo(null);
     setShowLeaderboard(false);
     setShowFieldGuide(false);
+    setShowSettings(false);
+    setShowClassicMode(false);
     setHoveringTitleLambo(false);
+    setPlayStats(recordPlay('modern'));
     engineRef.current?.startNewRun();
   }, []);
 
+  const handleLaunchClassic = useCallback(() => {
+    // Do NOT change or restart music when entering Classic v1.0
+    arcadeAudio.unlock();
+    setHoveringTitleLambo(false);
+    setShowLeaderboard(false);
+    setShowFieldGuide(false);
+    setShowSettings(false);
+    setPlayStats(recordPlay('classic'));
+    setShowClassicMode(true);
+  }, []);
+
+  const handleSaveClassicHtml = useCallback(async () => {
+    if (titleExportState === 'saving') return;
+    setTitleExportState('saving');
+    try {
+      await downloadClassicHtmlWithIcon();
+      setTitleExportState('saved');
+      window.setTimeout(() => {
+        setTitleExportState((prev) => (prev === 'saved' ? 'idle' : prev));
+      }, 2800);
+    } catch {
+      setTitleExportState('error');
+      window.setTimeout(() => {
+        setTitleExportState((prev) => (prev === 'error' ? 'idle' : prev));
+      }, 3200);
+    }
+  }, [titleExportState]);
+
   const handleTogglePause = useCallback(() => {
     engineRef.current?.togglePause();
+  }, []);
+
+  const handleOpenSettings = useCallback(() => {
+    const engine = engineRef.current;
+    if (engine && engine.getPhase() === 'PLAYING') {
+      engine.pauseIfPlaying();
+    }
+    setShowSettings(true);
   }, []);
 
   const handleToggleMusicMute = useCallback(() => {
@@ -183,6 +317,15 @@ export default function App() {
   const handleSteerPress = useCallback((dir: 'left' | 'right' | 'down', active: boolean) => {
     arcadeAudio.unlock();
     engineRef.current?.setHeldInput(dir, active);
+  }, []);
+
+  const handleCommitCallsign = useCallback((nextName: string) => {
+    const saved = saveCallsign(nextName);
+    setCallsign(saved);
+  }, []);
+
+  const handleResetSettings = useCallback(() => {
+    setSettings({ ...DEFAULT_SETTINGS });
   }, []);
 
   const handleSaveScore = useCallback(
@@ -216,6 +359,151 @@ export default function App() {
     setSavedRunInfo(null);
   }, []);
 
+  const handleSubmitFeedback = useCallback(
+    (name: string, message: string) => {
+      const { entries: nextFeedback } = addFeedbackEntry({
+        name,
+        message,
+        bestScoreSnapshot: getBestPlayerScore(entries),
+      });
+      setFeedback(nextFeedback);
+    },
+    [entries]
+  );
+
+  const handleDeleteFeedback = useCallback((id: string) => {
+    setFeedback(deleteFeedbackEntry(id));
+  }, []);
+
+  // Google Slides handlers
+  const handleSignInSlides = useCallback(async () => {
+    setSlidesBusy(true);
+    setSlidesStatus(null);
+    try {
+      const { user } = await signInForGoogleSlides();
+      setSlidesUser({
+        email: user.email,
+        displayName: user.displayName,
+      });
+      setSlidesConnected(true);
+      setSlidesStatus({
+        kind: 'success',
+        message: 'Connected to Google Slides. Ready to create or update your tracker deck.',
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google Sign-In was cancelled or failed.';
+      setSlidesStatus({ kind: 'error', message: msg });
+    } finally {
+      setSlidesBusy(false);
+    }
+  }, []);
+
+  const handleSignOutSlides = useCallback(async () => {
+    setSlidesBusy(true);
+    setSlidesStatus(null);
+    try {
+      await signOutGoogleSlides();
+      setSlidesUser(null);
+      setSlidesConnected(false);
+    } finally {
+      setSlidesBusy(false);
+    }
+  }, []);
+
+  const handleCreateSlidesDeck = useCallback(async () => {
+    const token = getCachedSlidesToken();
+    if (!token) {
+      setSlidesConnected(false);
+      setSlidesStatus({
+        kind: 'error',
+        message: 'Your Google session expired. Please sign in again.',
+      });
+      return;
+    }
+    setSlidesBusy(true);
+    setSlidesStatus(null);
+    try {
+      const meta = await createTrackerPresentation(token, {
+        entries,
+        feedback,
+        playStats,
+        callsign,
+      });
+      saveSlidesDeckMeta(meta);
+      setSlidesDeckMeta(meta);
+      setSlidesStatus({
+        kind: 'success',
+        message: `Created "${meta.title}" with 3 tracker slides.`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to create Google Slides deck.';
+      if (msg === 'AUTH_EXPIRED') {
+        await signOutGoogleSlides().catch(() => {});
+        setSlidesConnected(false);
+        setSlidesUser(null);
+        setSlidesStatus({
+          kind: 'error',
+          message: 'Google access token expired. Please sign in again to continue.',
+        });
+      } else {
+        setSlidesStatus({ kind: 'error', message: msg });
+      }
+    } finally {
+      setSlidesBusy(false);
+    }
+  }, [entries, feedback, playStats, callsign]);
+
+  const handleUpdateSlidesDeck = useCallback(async () => {
+    if (!slidesDeckMeta) return;
+    const token = getCachedSlidesToken();
+    if (!token) {
+      setSlidesConnected(false);
+      setSlidesStatus({
+        kind: 'error',
+        message: 'Your Google session expired. Please sign in again.',
+      });
+      return;
+    }
+    setSlidesBusy(true);
+    setSlidesStatus(null);
+    try {
+      const updated = await updateTrackerPresentation(token, slidesDeckMeta.presentationId, {
+        entries,
+        feedback,
+        playStats,
+        callsign,
+      });
+      saveSlidesDeckMeta(updated);
+      setSlidesDeckMeta(updated);
+      setSlidesStatus({
+        kind: 'success',
+        message: `Updated "${updated.title}" with the latest scores, play counts, and feedback.`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update Google Slides deck.';
+      if (msg === 'AUTH_EXPIRED') {
+        await signOutGoogleSlides().catch(() => {});
+        setSlidesConnected(false);
+        setSlidesUser(null);
+        setSlidesStatus({
+          kind: 'error',
+          message: 'Google access token expired. Please sign in again to continue.',
+        });
+      } else if (msg === 'DECK_NOT_FOUND') {
+        saveSlidesDeckMeta(null);
+        setSlidesDeckMeta(null);
+        setSlidesStatus({
+          kind: 'error',
+          message: 'Previous tracker deck was deleted or moved. Click "Create Google Slides Tracker" to make a fresh one.',
+        });
+      } else {
+        setSlidesStatus({ kind: 'error', message: msg });
+      }
+    } finally {
+      setSlidesBusy(false);
+    }
+  }, [slidesDeckMeta, entries, feedback, playStats, callsign]);
+
   // Keyboard controls & window blur hygiene
   useEffect(() => {
     const isTypingInInput = (target: EventTarget | null): boolean => {
@@ -230,6 +518,26 @@ export default function App() {
       const engine = engineRef.current;
       if (!engine) return;
 
+      // Let Escape close whichever modal or Classic v1.0 overlay is open
+      if (e.key === 'Escape') {
+        if (e.repeat) return;
+        if (showClassicMode) {
+          setShowClassicMode(false);
+        } else if (showSettings) {
+          setShowSettings(false);
+        } else if (showLeaderboard) {
+          setShowLeaderboard(false);
+        } else if (showFieldGuide) {
+          setShowFieldGuide(false);
+        } else if (engine.getPhase() === 'PLAYING' || engine.getPhase() === 'PAUSED') {
+          engine.togglePause();
+        }
+        return;
+      }
+
+      // When Classic v1.0 or a modal is open, keep game keyboard shortcuts disabled
+      if (anyModalOpen) return;
+
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         engine.setHeldInput('left', true);
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
@@ -237,27 +545,23 @@ export default function App() {
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         engine.setHeldInput('down', true);
       } else if (e.key === 'n' || e.key === 'N') {
-        handleToggleMusicMute();
+        if (!e.repeat) handleToggleMusicMute();
       } else if (e.key === 'm' || e.key === 'M') {
-        handleToggleSfxMute();
-      } else if (e.key === 'Escape') {
-        if (showLeaderboard) {
-          setShowLeaderboard(false);
-        } else if (showFieldGuide) {
-          setShowFieldGuide(false);
-        } else if (engine.getPhase() === 'PLAYING' || engine.getPhase() === 'PAUSED') {
-          engine.togglePause();
-        }
+        if (!e.repeat) handleToggleSfxMute();
       } else if (e.key === 'p' || e.key === 'P') {
-        if (!showLeaderboard && !showFieldGuide) {
-          engine.togglePause();
-        }
+        if (!e.repeat) engine.togglePause();
       } else if (e.key === ' ' || e.key === 'Enter') {
-        if (showLeaderboard || showFieldGuide) return;
+        if (e.repeat) return;
         const phase = engine.getPhase();
-        if (phase === 'TITLE' || phase === 'GAMEOVER') {
+        if (phase === 'TITLE') {
           e.preventDefault();
           handleStartRun();
+        } else if (phase === 'GAMEOVER') {
+          // Guard against accidental instant restart during frantic enemy-hit collisions
+          if (engine.canRestartFromGameOver()) {
+            e.preventDefault();
+            handleStartRun();
+          }
         } else if (phase === 'PAUSED') {
           e.preventDefault();
           engine.togglePause();
@@ -299,16 +603,19 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [
+    anyModalOpen,
     handleStartRun,
     handleToggleMusicMute,
     handleToggleSfxMute,
+    showClassicMode,
     showFieldGuide,
     showLeaderboard,
+    showSettings,
   ]);
 
   // Title Screen Lambo poke ("baa!" with 2s cooldown) & active-play touch steering
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (hud.phase !== 'TITLE' || showLeaderboard || showFieldGuide) {
+    if (hud.phase !== 'TITLE' || anyModalOpen) {
       if (hoveringTitleLambo) setHoveringTitleLambo(false);
       return;
     }
@@ -319,7 +626,7 @@ export default function App() {
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (hud.phase === 'TITLE' && !showLeaderboard && !showFieldGuide) {
+    if (hud.phase === 'TITLE' && !anyModalOpen) {
       arcadeAudio.unlock();
       engineRef.current?.pokeTitleLambo(e.clientX, e.clientY);
     }
@@ -327,20 +634,20 @@ export default function App() {
 
   const handleCanvasTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
     arcadeAudio.unlock();
-    if (hud.phase === 'TITLE' && !showLeaderboard && !showFieldGuide) {
+    if (hud.phase === 'TITLE' && !anyModalOpen) {
       if (e.touches.length > 0) {
         engineRef.current?.pokeTitleLambo(e.touches[0].clientX, e.touches[0].clientY);
       }
       return;
     }
-    if (hud.phase !== 'PLAYING') return;
+    if (hud.phase !== 'PLAYING' || anyModalOpen) return;
     if (e.touches.length > 0) {
       engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
     }
   };
 
   const handleCanvasTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    if (hud.phase !== 'PLAYING') return;
+    if (hud.phase !== 'PLAYING' || anyModalOpen) return;
     if (e.touches.length > 0) {
       engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
     }
@@ -349,7 +656,7 @@ export default function App() {
   const handleCanvasTouchEnd = (e: React.TouchEvent<HTMLCanvasElement>) => {
     if (e.touches.length === 0) {
       engineRef.current?.setTouchSide(null);
-    } else if (hud.phase === 'PLAYING') {
+    } else if (hud.phase === 'PLAYING' && !anyModalOpen) {
       engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
     }
   };
@@ -366,7 +673,9 @@ export default function App() {
         onTouchEnd={handleCanvasTouchEnd}
         onTouchCancel={() => engineRef.current?.setTouchSide(null)}
         className={`pixel-canvas fixed inset-0 h-full w-full touch-none ${
-          hoveringTitleLambo && hud.phase === 'TITLE' ? 'cursor-pointer' : 'cursor-default'
+          hoveringTitleLambo && hud.phase === 'TITLE' && !anyModalOpen
+            ? 'cursor-pointer'
+            : 'cursor-default'
         }`}
       />
 
@@ -378,11 +687,12 @@ export default function App() {
         onToggleMusicMute={handleToggleMusicMute}
         onToggleSfxMute={handleToggleSfxMute}
         onTogglePause={handleTogglePause}
+        onOpenSettings={handleOpenSettings}
         onSteerPress={handleSteerPress}
       />
 
       {/* TITLE SCREEN OVERLAY — Title lockup sits cleanly ABOVE the upper-right smiling sliver moon */}
-      {hud.phase === 'TITLE' && (
+      {hud.phase === 'TITLE' && !showClassicMode && (
         <div className="pointer-events-none fixed inset-0 z-30 flex flex-col items-center justify-between px-4 pt-11 pb-6 sm:pt-4 sm:pb-8">
           <div className="flex flex-col items-center text-center">
             <div className="pointer-events-auto">
@@ -390,7 +700,7 @@ export default function App() {
             </div>
 
             {/* Spacer keeps the upper-right smiling sliver moon completely unobstructed below the title */}
-            <div className="pointer-events-auto mt-20 flex flex-col items-center gap-3 sm:mt-24">
+            <div className="pointer-events-auto mt-16 flex flex-col items-center gap-2.5 sm:mt-20">
               <button
                 type="button"
                 onClick={handleStartRun}
@@ -400,14 +710,14 @@ export default function App() {
                 START GAME
               </button>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowLeaderboard(true)}
                   className="flex items-center gap-2 border border-white/35 bg-[#050608]/90 px-4 py-2 font-mono text-xs font-semibold text-white transition-colors hover:border-white hover:bg-white hover:text-black whitespace-nowrap"
                 >
                   <Trophy className="h-3.5 w-3.5 text-[#F5D061]" />
-                  Leaderboard
+                  High Scores
                 </button>
                 <button
                   type="button"
@@ -416,6 +726,48 @@ export default function App() {
                 >
                   <BookOpen className="h-3.5 w-3.5 text-[#8CE8FF]" />
                   Field Guide
+                </button>
+              </div>
+
+              {/* Classic v1.0 Launcher & Standalone HTML Export with Lambo Icon */}
+              <div className="mt-0.5 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleLaunchClassic}
+                  className="flex items-center gap-1.5 border border-[#F5D061]/45 bg-[#050608]/90 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-[#F5D061] transition-colors hover:border-[#F5D061] hover:bg-[#F5D061] hover:text-black whitespace-nowrap"
+                >
+                  <History className="h-3.5 w-3.5" />
+                  Classic v1.0
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveClassicHtml}
+                  disabled={titleExportState === 'saving'}
+                  className={`flex items-center gap-1.5 border bg-[#050608]/90 px-3 py-1.5 font-mono text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    titleExportState === 'saved'
+                      ? 'border-[#8CE8FF] text-[#8CE8FF]'
+                      : titleExportState === 'error'
+                      ? 'border-[#FF6B6B] text-[#FF6B6B]'
+                      : 'border-white/25 text-white/75 hover:border-white hover:text-white'
+                  }`}
+                  title="Download standalone Classic v1.0 HTML file with LAMBO.png icon"
+                >
+                  {titleExportState === 'saved' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Saved HTML
+                    </>
+                  ) : titleExportState === 'error' ? (
+                    <>
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      Save Failed
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-3.5 w-3.5" />
+                      {titleExportState === 'saving' ? 'Saving...' : 'Save Classic HTML'}
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -429,7 +781,7 @@ export default function App() {
       )}
 
       {/* PAUSE MODAL */}
-      {hud.phase === 'PAUSED' && !showLeaderboard && !showFieldGuide && (
+      {hud.phase === 'PAUSED' && !anyModalOpen && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-[#050608]/85 p-4"
           role="dialog"
@@ -472,9 +824,17 @@ export default function App() {
                   onClick={() => setShowLeaderboard(true)}
                   className="border border-white/30 py-2 font-mono text-xs text-white/80 transition-colors hover:border-white hover:text-white"
                 >
-                  Leaderboard
+                  High Scores
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowSettings(true)}
+                className="flex w-full items-center justify-center gap-1.5 border border-white/30 py-2 font-mono text-xs text-white/80 transition-colors hover:border-white hover:text-white"
+              >
+                <Settings className="h-3.5 w-3.5 text-[#8CE8FF]" />
+                Settings
+              </button>
               <button
                 type="button"
                 onClick={() => engineRef.current?.returnToTitle()}
@@ -488,7 +848,7 @@ export default function App() {
       )}
 
       {/* GAME OVER MODAL WITH INLINE LEADERBOARD SUBMISSION */}
-      {hud.phase === 'GAMEOVER' && hud.runSummary && !showLeaderboard && !showFieldGuide && (
+      {hud.phase === 'GAMEOVER' && hud.runSummary && !anyModalOpen && (
         <div
           className="fixed inset-0 z-40 flex items-center justify-center bg-[#050608]/88 p-4"
           role="dialog"
@@ -572,7 +932,7 @@ export default function App() {
                     maxLength={10}
                     value={callsign}
                     onChange={(e) => setCallsign(e.target.value.toUpperCase())}
-                    onBlur={() => setCallsign(sanitizeCallsign(callsign))}
+                    onBlur={() => handleCommitCallsign(sanitizeCallsign(callsign))}
                     placeholder="CALLSIGN"
                     className="min-w-0 flex-1 border border-white/40 bg-black px-3 py-2 font-mono text-xs font-bold tracking-wider text-white uppercase placeholder:text-white/35 focus:border-white focus:outline-none"
                   />
@@ -604,7 +964,7 @@ export default function App() {
                   className="flex items-center justify-center gap-1.5 border border-white/30 py-2 font-mono text-xs text-white/85 transition-colors hover:border-white hover:text-white"
                 >
                   <Trophy className="h-3.5 w-3.5 text-[#F5D061]" />
-                  Leaderboard
+                  High Scores
                 </button>
                 <button
                   type="button"
@@ -619,18 +979,48 @@ export default function App() {
         </div>
       )}
 
-      {/* LEADERBOARD MODAL */}
+      {/* LEADERBOARD + FEEDBACK + GOOGLE SLIDES MODAL */}
       {showLeaderboard && (
         <LeaderboardModal
           entries={entries}
+          playStats={playStats}
+          feedback={feedback}
+          defaultCallsign={callsign}
           highlightId={savedRunInfo?.entryId}
+          slidesUser={slidesUser}
+          slidesConnected={slidesConnected}
+          slidesBusy={slidesBusy}
+          slidesStatus={slidesStatus}
+          slidesDeckMeta={slidesDeckMeta}
           onClose={() => setShowLeaderboard(false)}
           onClearPlayerScores={handleClearPlayerScores}
+          onSubmitFeedback={handleSubmitFeedback}
+          onDeleteFeedback={handleDeleteFeedback}
+          onSignInSlides={handleSignInSlides}
+          onSignOutSlides={handleSignOutSlides}
+          onCreateSlidesDeck={handleCreateSlidesDeck}
+          onUpdateSlidesDeck={handleUpdateSlidesDeck}
+        />
+      )}
+
+      {/* SETTINGS MODAL */}
+      {showSettings && (
+        <SettingsModal
+          settings={settings}
+          callsign={callsign}
+          onChangeSettings={setSettings}
+          onChangeCallsign={setCallsign}
+          onCommitCallsign={handleCommitCallsign}
+          onResetSettings={handleResetSettings}
+          onClose={() => setShowSettings(false)}
         />
       )}
 
       {/* FIELD GUIDE MODAL */}
       {showFieldGuide && <FieldGuideModal onClose={() => setShowFieldGuide(false)} />}
+
+      {/* FULLSCREEN CLASSIC v1.0 OVERLAY (music keeps playing unchanged) */}
+      {showClassicMode && <ClassicModeOverlay onClose={() => setShowClassicMode(false)} />}
     </main>
   );
 }
