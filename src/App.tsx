@@ -35,10 +35,8 @@ import {
   loadFeedback,
   loadPlayStats,
   loadSettings,
-  loadSlidesDeckMeta,
   recordPlay,
   saveSettings,
-  saveSlidesDeckMeta,
 } from './game/settings';
 import {
   FeedbackEntry,
@@ -46,16 +44,7 @@ import {
   HudSnapshot,
   LeaderboardEntry,
   PlayStats,
-  SlidesDeckMeta,
 } from './game/types';
-import {
-  createTrackerPresentation,
-  getCachedSlidesToken,
-  initGoogleSlidesAuth,
-  signInForGoogleSlides,
-  signOutGoogleSlides,
-  updateTrackerPresentation,
-} from './services/googleSlides';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'TITLE',
@@ -153,21 +142,6 @@ export default function App() {
     isDailyDonutChamp: boolean;
   } | null>(null);
 
-  // Google Slides OAuth & Deck State (token stays strictly in memory inside googleSlides.ts)
-  const [slidesUser, setSlidesUser] = useState<{
-    email: string | null;
-    displayName: string | null;
-  } | null>(null);
-  const [slidesConnected, setSlidesConnected] = useState(false);
-  const [slidesBusy, setSlidesBusy] = useState(false);
-  const [slidesStatus, setSlidesStatus] = useState<{
-    kind: 'success' | 'error';
-    message: string;
-  } | null>(null);
-  const [slidesDeckMeta, setSlidesDeckMeta] = useState<SlidesDeckMeta | null>(() =>
-    loadSlidesDeckMeta()
-  );
-
   const anyModalOpen = showLeaderboard || showFieldGuide || showSettings || showClassicMode;
 
   // Apply persisted settings to audio engine & canvas engine whenever settings change
@@ -184,24 +158,6 @@ export default function App() {
     engine.setRivalMarkers(getRivalAltitudeMarkers(entries));
     engine.setBestScore(getBestPlayerScore(entries));
   }, [entries]);
-
-  // Subscribe to Firebase Auth state for Google Slides tracker
-  useEffect(() => {
-    const unsubscribe = initGoogleSlidesAuth(
-      (user) => {
-        setSlidesUser({
-          email: user.email,
-          displayName: user.displayName,
-        });
-        setSlidesConnected(true);
-      },
-      () => {
-        setSlidesUser(null);
-        setSlidesConnected(false);
-      }
-    );
-    return unsubscribe;
-  }, []);
 
   // Mount 60fps canvas engine once in isolated ref & arm intro soundtrack
   useEffect(() => {
@@ -374,135 +330,6 @@ export default function App() {
   const handleDeleteFeedback = useCallback((id: string) => {
     setFeedback(deleteFeedbackEntry(id));
   }, []);
-
-  // Google Slides handlers
-  const handleSignInSlides = useCallback(async () => {
-    setSlidesBusy(true);
-    setSlidesStatus(null);
-    try {
-      const { user } = await signInForGoogleSlides();
-      setSlidesUser({
-        email: user.email,
-        displayName: user.displayName,
-      });
-      setSlidesConnected(true);
-      setSlidesStatus({
-        kind: 'success',
-        message: 'Connected to Google Slides. Ready to create or update your tracker deck.',
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google Sign-In was cancelled or failed.';
-      setSlidesStatus({ kind: 'error', message: msg });
-    } finally {
-      setSlidesBusy(false);
-    }
-  }, []);
-
-  const handleSignOutSlides = useCallback(async () => {
-    setSlidesBusy(true);
-    setSlidesStatus(null);
-    try {
-      await signOutGoogleSlides();
-      setSlidesUser(null);
-      setSlidesConnected(false);
-    } finally {
-      setSlidesBusy(false);
-    }
-  }, []);
-
-  const handleCreateSlidesDeck = useCallback(async () => {
-    const token = getCachedSlidesToken();
-    if (!token) {
-      setSlidesConnected(false);
-      setSlidesStatus({
-        kind: 'error',
-        message: 'Your Google session expired. Please sign in again.',
-      });
-      return;
-    }
-    setSlidesBusy(true);
-    setSlidesStatus(null);
-    try {
-      const meta = await createTrackerPresentation(token, {
-        entries,
-        feedback,
-        playStats,
-        callsign,
-      });
-      saveSlidesDeckMeta(meta);
-      setSlidesDeckMeta(meta);
-      setSlidesStatus({
-        kind: 'success',
-        message: `Created "${meta.title}" with 3 tracker slides.`,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to create Google Slides deck.';
-      if (msg === 'AUTH_EXPIRED') {
-        await signOutGoogleSlides().catch(() => {});
-        setSlidesConnected(false);
-        setSlidesUser(null);
-        setSlidesStatus({
-          kind: 'error',
-          message: 'Google access token expired. Please sign in again to continue.',
-        });
-      } else {
-        setSlidesStatus({ kind: 'error', message: msg });
-      }
-    } finally {
-      setSlidesBusy(false);
-    }
-  }, [entries, feedback, playStats, callsign]);
-
-  const handleUpdateSlidesDeck = useCallback(async () => {
-    if (!slidesDeckMeta) return;
-    const token = getCachedSlidesToken();
-    if (!token) {
-      setSlidesConnected(false);
-      setSlidesStatus({
-        kind: 'error',
-        message: 'Your Google session expired. Please sign in again.',
-      });
-      return;
-    }
-    setSlidesBusy(true);
-    setSlidesStatus(null);
-    try {
-      const updated = await updateTrackerPresentation(token, slidesDeckMeta.presentationId, {
-        entries,
-        feedback,
-        playStats,
-        callsign,
-      });
-      saveSlidesDeckMeta(updated);
-      setSlidesDeckMeta(updated);
-      setSlidesStatus({
-        kind: 'success',
-        message: `Updated "${updated.title}" with the latest scores, play counts, and feedback.`,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to update Google Slides deck.';
-      if (msg === 'AUTH_EXPIRED') {
-        await signOutGoogleSlides().catch(() => {});
-        setSlidesConnected(false);
-        setSlidesUser(null);
-        setSlidesStatus({
-          kind: 'error',
-          message: 'Google access token expired. Please sign in again to continue.',
-        });
-      } else if (msg === 'DECK_NOT_FOUND') {
-        saveSlidesDeckMeta(null);
-        setSlidesDeckMeta(null);
-        setSlidesStatus({
-          kind: 'error',
-          message: 'Previous tracker deck was deleted or moved. Click "Create Google Slides Tracker" to make a fresh one.',
-        });
-      } else {
-        setSlidesStatus({ kind: 'error', message: msg });
-      }
-    } finally {
-      setSlidesBusy(false);
-    }
-  }, [slidesDeckMeta, entries, feedback, playStats, callsign]);
 
   // Keyboard controls & window blur hygiene
   useEffect(() => {
@@ -979,7 +806,7 @@ export default function App() {
         </div>
       )}
 
-      {/* LEADERBOARD + FEEDBACK + GOOGLE SLIDES MODAL */}
+      {/* LEADERBOARD + FEEDBACK MODAL */}
       {showLeaderboard && (
         <LeaderboardModal
           entries={entries}
@@ -987,19 +814,10 @@ export default function App() {
           feedback={feedback}
           defaultCallsign={callsign}
           highlightId={savedRunInfo?.entryId}
-          slidesUser={slidesUser}
-          slidesConnected={slidesConnected}
-          slidesBusy={slidesBusy}
-          slidesStatus={slidesStatus}
-          slidesDeckMeta={slidesDeckMeta}
           onClose={() => setShowLeaderboard(false)}
           onClearPlayerScores={handleClearPlayerScores}
           onSubmitFeedback={handleSubmitFeedback}
           onDeleteFeedback={handleDeleteFeedback}
-          onSignInSlides={handleSignInSlides}
-          onSignOutSlides={handleSignOutSlides}
-          onCreateSlidesDeck={handleCreateSlidesDeck}
-          onUpdateSlidesDeck={handleUpdateSlidesDeck}
         />
       )}
 

@@ -4,15 +4,9 @@ import {
   Trophy,
   RotateCcw,
   MessageSquare,
-  Presentation,
   Send,
   Trash2,
-  ExternalLink,
-  RefreshCw,
-  LogOut,
   Check,
-  AlertCircle,
-  Plus,
 } from 'lucide-react';
 import { filterByTimeframe, getDonutChampion, sanitizeCallsign } from '../game/leaderboard';
 import { SPRITE_GOLD_DONUT } from '../game/sprites';
@@ -21,11 +15,10 @@ import {
   LeaderboardEntry,
   LeaderboardTimeframe,
   PlayStats,
-  SlidesDeckMeta,
 } from '../game/types';
 import { PixelSpriteIcon } from './PixelSpriteIcon';
 
-type ModalTab = 'scores' | 'feedback' | 'slides';
+type ModalTab = 'scores' | 'feedback';
 type ScopeFilter = 'all' | 'player';
 type SortMetric = 'score' | 'altitude' | 'donuts';
 
@@ -35,46 +28,16 @@ const TIMEFRAME_LABELS: Array<{ id: LeaderboardTimeframe; label: string }> = [
   { id: 'all_time', label: 'All Time' },
 ];
 
-const GoogleGIcon: React.FC = () => (
-  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      fill="#4285F4"
-      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-    />
-    <path
-      fill="#34A853"
-      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
-    />
-    <path
-      fill="#FBBC05"
-      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
-    />
-    <path
-      fill="#EA4335"
-      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
-    />
-  </svg>
-);
-
 interface LeaderboardModalProps {
   entries: LeaderboardEntry[];
   playStats: PlayStats;
   feedback: FeedbackEntry[];
   defaultCallsign: string;
   highlightId?: string | null;
-  slidesUser: { email: string | null; displayName: string | null } | null;
-  slidesConnected: boolean;
-  slidesBusy: boolean;
-  slidesStatus: { kind: 'success' | 'error'; message: string } | null;
-  slidesDeckMeta: SlidesDeckMeta | null;
   onClose: () => void;
   onClearPlayerScores: () => void;
   onSubmitFeedback: (name: string, message: string) => void;
   onDeleteFeedback: (id: string) => void;
-  onSignInSlides: () => void;
-  onSignOutSlides: () => void;
-  onCreateSlidesDeck: () => void;
-  onUpdateSlidesDeck: () => void;
 }
 
 export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
@@ -83,19 +46,10 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   feedback,
   defaultCallsign,
   highlightId,
-  slidesUser,
-  slidesConnected,
-  slidesBusy,
-  slidesStatus,
-  slidesDeckMeta,
   onClose,
   onClearPlayerScores,
   onSubmitFeedback,
   onDeleteFeedback,
-  onSignInSlides,
-  onSignOutSlides,
-  onCreateSlidesDeck,
-  onUpdateSlidesDeck,
 }) => {
   const [activeTab, setActiveTab] = useState<ModalTab>('scores');
   const [timeframe, setTimeframe] = useState<LeaderboardTimeframe>('daily');
@@ -107,9 +61,6 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const [fbName, setFbName] = useState<string>(defaultCallsign);
   const [fbMessage, setFbMessage] = useState<string>('');
   const [fbSavedFlash, setFbSavedFlash] = useState(false);
-
-  // Explicit confirmation before modifying an existing Google Slides deck
-  const [confirmDeckUpdate, setConfirmDeckUpdate] = useState(false);
 
   const timeframeEntries = useMemo(
     () => filterByTimeframe(entries, timeframe),
@@ -160,7 +111,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#050608]/90 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="High Scores, Feedback, and Google Slides Tracker"
+      aria-label="Moon Leaderboard and Feedback"
     >
       <div className="flex max-h-[90vh] w-full max-w-xl flex-col border-2 border-white bg-[#080A0F] text-white">
         {/* Header */}
@@ -181,8 +132,8 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           </button>
         </div>
 
-        {/* Top-Level Section Tabs: Scores | Feedback | Google Slides */}
-        <div className="grid grid-cols-3 border-b border-white/20 font-mono text-xs">
+        {/* Top-Level Section Tabs: Scores | Feedback */}
+        <div className="grid grid-cols-2 border-b border-white/20 font-mono text-xs">
           <button
             type="button"
             onClick={() => setActiveTab('scores')}
@@ -198,7 +149,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('feedback')}
-            className={`flex items-center justify-center gap-1.5 border-x border-white/20 py-2.5 font-bold transition-colors ${
+            className={`flex items-center justify-center gap-1.5 border-l border-white/20 py-2.5 font-bold transition-colors ${
               activeTab === 'feedback'
                 ? 'bg-white text-black'
                 : 'text-white/70 hover:bg-white/10 hover:text-white'
@@ -209,18 +160,6 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             {feedback.length > 0 && (
               <span className="tabular-nums opacity-70">({feedback.length})</span>
             )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('slides')}
-            className={`flex items-center justify-center gap-1.5 py-2.5 font-bold transition-colors ${
-              activeTab === 'slides'
-                ? 'bg-white text-black'
-                : 'text-white/70 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <Presentation className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Slides</span>
           </button>
         </div>
 
@@ -456,7 +395,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   className="w-32 border border-white/35 bg-black px-2.5 py-2 font-mono text-xs font-bold tracking-wider text-white uppercase placeholder:text-white/35 focus:border-white focus:outline-none"
                 />
                 <span className="flex items-center font-sans text-xs text-white/50">
-                  Notes sync to your Google Slides tracker too.
+                  Saved locally on this device.
                 </span>
               </div>
 
@@ -478,7 +417,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   </span>
                 ) : (
                   <span className="font-mono text-[11px] text-white/45">
-                    Stored locally until synced to Slides
+                    Works offline · stored locally
                   </span>
                 )}
                 <button
@@ -545,190 +484,6 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           </div>
         )}
 
-        {/* TAB 3: GOOGLE SLIDES TRACKER */}
-        {activeTab === 'slides' && (
-          <div className="arcade-scroll flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
-            {!slidesConnected ? (
-              <div className="flex flex-col items-center py-6 text-center">
-                <Presentation className="h-9 w-9 text-[#F5D061]" aria-hidden="true" />
-                <h3 className="mt-3 font-display text-base tracking-wide text-white">
-                  Google Slides Tracker Deck
-                </h3>
-                <p className="mt-2 max-w-sm font-sans text-xs leading-relaxed text-white/70">
-                  Connect Google Slides to create and update a 3-slide tracker presentation with
-                  your Play Counts, High Scores &amp; Donut Champions, and Player Feedback Log.
-                </p>
-
-                <button
-                  type="button"
-                  onClick={onSignInSlides}
-                  disabled={slidesBusy}
-                  className="mt-5 flex items-center gap-3 border border-white bg-white px-5 py-2.5 font-sans text-sm font-semibold text-[#1F1F1F] transition-opacity hover:opacity-90 disabled:opacity-50"
-                >
-                  <GoogleGIcon />
-                  <span>{slidesBusy ? 'Connecting...' : 'Sign in with Google'}</span>
-                </button>
-
-                <p className="mt-3 font-mono text-[11px] text-white/45">
-                  Uses Google Slides permission only · Local game stays playable offline
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {/* Connected Account Row */}
-                <div className="flex items-center justify-between gap-3 border border-white/20 bg-white/[0.04] px-3.5 py-2.5 font-mono text-xs">
-                  <div className="min-w-0">
-                    <p className="truncate font-bold text-[#8CE8FF]">
-                      {slidesUser?.displayName || 'Google Account Connected'}
-                    </p>
-                    {slidesUser?.email && (
-                      <p className="truncate text-[11px] text-white/55">{slidesUser.email}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmDeckUpdate(false);
-                      onSignOutSlides();
-                    }}
-                    className="flex shrink-0 items-center gap-1.5 border border-white/30 px-2.5 py-1 text-[11px] text-white/75 transition-colors hover:border-white hover:text-white"
-                  >
-                    <LogOut className="h-3 w-3" />
-                    Sign Out
-                  </button>
-                </div>
-
-                {/* Live Snapshot of Data Ready to Export */}
-                <div className="border border-white/15 px-4 py-3 font-mono text-xs">
-                  <p className="text-[11px] text-white/55">3-Slide Tracker Contents</p>
-                  <div className="mt-2 space-y-1 text-white/85 tabular-nums">
-                    <p>
-                      <span className="text-[#F5D061]">Slide 1</span> · Overview &amp; Play Counts (
-                      {playStats.totalPlays} total · {playStats.modernPlays} modern ·{' '}
-                      {playStats.classicPlays} classic)
-                    </p>
-                    <p>
-                      <span className="text-[#F5D061]">Slide 2</span> · High Scores &amp; Donut
-                      Champions ({entries.length} entries)
-                    </p>
-                    <p>
-                      <span className="text-[#F5D061]">Slide 3</span> · Player Feedback Log (
-                      {feedback.length} {feedback.length === 1 ? 'note' : 'notes'})
-                    </p>
-                  </div>
-                </div>
-
-                {/* Active Deck Info + Actions */}
-                {slidesDeckMeta ? (
-                  <div className="space-y-3 border border-[#F5D061]/50 bg-[#F5D061]/[0.06] p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-mono text-xs font-bold text-white">
-                          {slidesDeckMeta.title}
-                        </p>
-                        <p className="mt-0.5 font-mono text-[11px] text-white/55">
-                          Last synced {new Date(slidesDeckMeta.lastSyncedAt).toLocaleString()}
-                        </p>
-                      </div>
-                      <a
-                        href={slidesDeckMeta.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex shrink-0 items-center gap-1.5 border border-[#F5D061] bg-[#F5D061] px-3 py-1.5 font-mono text-xs font-bold text-black transition-colors hover:border-white hover:bg-white"
-                      >
-                        Open Deck
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                    </div>
-
-                    {/* Explicit Confirmation Panel Before Updating Existing Presentation */}
-                    {confirmDeckUpdate ? (
-                      <div className="border border-[#8CE8FF]/60 bg-[#050608] p-3 font-mono text-xs">
-                        <p className="text-white">
-                          Replace the 3 tracker slides in{' '}
-                          <strong className="text-[#F5D061]">{slidesDeckMeta.title}</strong> with{' '}
-                          {playStats.totalPlays} plays, {entries.length} scores, and{' '}
-                          {feedback.length} feedback notes?
-                        </p>
-                        <div className="mt-3 flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={slidesBusy}
-                            onClick={() => {
-                              setConfirmDeckUpdate(false);
-                              onUpdateSlidesDeck();
-                            }}
-                            className="border border-[#8CE8FF] bg-[#8CE8FF] px-3.5 py-1.5 font-bold text-black transition-colors hover:border-white hover:bg-white disabled:opacity-50"
-                          >
-                            {slidesBusy ? 'Updating...' : 'Confirm Update'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={slidesBusy}
-                            onClick={() => setConfirmDeckUpdate(false)}
-                            className="border border-white/30 px-3 py-1.5 text-white/75 hover:border-white hover:text-white"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={slidesBusy}
-                          onClick={() => setConfirmDeckUpdate(true)}
-                          className="flex items-center gap-1.5 border border-white bg-white px-3.5 py-2 font-mono text-xs font-bold text-black transition-colors hover:bg-black hover:text-white disabled:opacity-50"
-                        >
-                          <RefreshCw className={`h-3.5 w-3.5 ${slidesBusy ? 'animate-spin' : ''}`} />
-                          {slidesBusy ? 'Syncing...' : 'Update Slides Deck'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={slidesBusy}
-                          onClick={onCreateSlidesDeck}
-                          className="flex items-center gap-1.5 border border-white/35 px-3 py-2 font-mono text-xs text-white/80 transition-colors hover:border-white hover:text-white disabled:opacity-50"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          Create New Deck
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={slidesBusy}
-                    onClick={onCreateSlidesDeck}
-                    className="flex w-full items-center justify-center gap-2 border-2 border-white bg-white py-3 font-mono text-xs font-bold text-black transition-colors hover:bg-black hover:text-white disabled:opacity-50"
-                  >
-                    <Plus className="h-4 w-4" />
-                    {slidesBusy ? 'Creating Google Slides Deck...' : 'Create Google Slides Tracker'}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Inline Status Feedback */}
-            {slidesStatus && (
-              <div
-                className={`flex items-start gap-2 border px-3.5 py-2.5 font-mono text-xs ${
-                  slidesStatus.kind === 'error'
-                    ? 'border-[#FF6B6B]/60 bg-[#FF6B6B]/10 text-[#FF6B6B]'
-                    : 'border-[#8CE8FF]/60 bg-[#8CE8FF]/10 text-[#8CE8FF]'
-                }`}
-              >
-                {slidesStatus.kind === 'error' ? (
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                ) : (
-                  <Check className="mt-0.5 h-4 w-4 shrink-0" />
-                )}
-                <span>{slidesStatus.message}</span>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Footer Actions */}
         <div className="flex items-center justify-between border-t border-white/20 px-5 py-3.5">
           {activeTab === 'scores' && totalPlayerCount > 0 ? (
@@ -765,9 +520,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             )
           ) : (
             <span className="font-mono text-xs text-white/45">
-              {activeTab === 'slides'
-                ? 'Syncs on demand via Google Slides API'
-                : 'Saved locally on this device'}
+              Saved locally on this device
             </span>
           )}
 

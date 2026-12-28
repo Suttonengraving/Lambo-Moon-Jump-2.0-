@@ -127,10 +127,3 @@ export interface FeedbackEntry {
   createdAt: number;
   bestScoreSnapshot: number;
 }
-
-export interface SlidesDeckMeta {
-  presentationId: string;
-  title: string;
-  url: string;
-  lastSyncedAt: number;
-}

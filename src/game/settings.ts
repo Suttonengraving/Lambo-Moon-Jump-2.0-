@@ -1,10 +1,9 @@
-import { FeedbackEntry, GameSettings, PlayStats, SlidesDeckMeta } from './types';
+import { FeedbackEntry, GameSettings, PlayStats } from './types';
 import { sanitizeCallsign } from './leaderboard';
 
 const SETTINGS_KEY = 'lambo_moon_jump_settings_v1';
 const PLAY_STATS_KEY = 'lambo_moon_jump_play_stats_v1';
 const FEEDBACK_KEY = 'lambo_moon_jump_feedback_v1';
-const SLIDES_META_KEY = 'lambo_moon_jump_slides_meta_v1';
 
 export const DEFAULT_SETTINGS: GameSettings = {
   musicVolume: 0.75,
@@ -143,33 +142,4 @@ export function deleteFeedbackEntry(id: string): FeedbackEntry[] {
     // Ignore
   }
   return next;
-}
-
-export function loadSlidesDeckMeta(): SlidesDeckMeta | null {
-  try {
-    const raw = window.localStorage.getItem(SLIDES_META_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SlidesDeckMeta>;
-    if (!parsed.presentationId || !parsed.url) return null;
-    return {
-      presentationId: parsed.presentationId,
-      title: parsed.title || 'Lambo Moon Jump Tracker',
-      url: parsed.url,
-      lastSyncedAt: typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : Date.now(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function saveSlidesDeckMeta(meta: SlidesDeckMeta | null): void {
-  try {
-    if (!meta) {
-      window.localStorage.removeItem(SLIDES_META_KEY);
-    } else {
-      window.localStorage.setItem(SLIDES_META_KEY, JSON.stringify(meta));
-    }
-  } catch {
-    // Ignore
-  }
 }
