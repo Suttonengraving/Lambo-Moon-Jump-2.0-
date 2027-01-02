@@ -18,6 +18,7 @@ export type PlatformItemKind =
   | 'propeller'
   | 'gold_helicopter'
   | 'horns'
+  | 'moon_boots'
   | 'slowmo'
   | 'flamethrower';
 
@@ -54,6 +55,7 @@ export interface ActivePowerUpStatus {
     | 'propeller'
     | 'gold_helicopter'
     | 'horns'
+    | 'moon_boots'
     | 'shield'
     | 'fall_shield'
     | 'magnet'
@@ -88,7 +90,6 @@ export interface HudSnapshot {
   zoneId: AltitudeZoneId;
   fullMoonReached: boolean;
   flamethrowerActive: boolean;
-  flamethrowerFiring: boolean;
   enemyShields: number;
   hasFallShield: boolean;
   totalShields: number;

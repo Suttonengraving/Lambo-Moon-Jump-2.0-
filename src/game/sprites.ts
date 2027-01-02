@@ -311,29 +311,62 @@ export const SPRITE_GOLD_HELI_HAT_B: SpriteMatrix = [
   '.GG#GGGGGGGGGG#GG.',
 ];
 
-// Lambo Horns Pickup & Corner Icon (14x10) — separate upward-ramming shield power-up
+// Lambo Horns Pickup & Corner Icon (14x10) — sleek, thin, sharply pointed horns
 export const SPRITE_HORNS: SpriteMatrix = [
-  '.GG........GG.',
-  'G##G......G##G',
-  '##B#......#B##',
-  '###B#....#B###',
-  '.###B####B###.',
-  '..##########..',
-  '...##BBBB##...',
+  '.G..........G.',
+  '.#..........#.',
+  '#G..........G#',
+  '##..........##',
+  '.##........##.',
+  '..##......##..',
+  '...###..###...',
   '....######....',
   '..............',
   '..............',
 ];
 
-// Curved Lambo Horns worn on top of Lambo's head (16x7)
+// Sleek, thin, sharply pointed Lambo Horns worn on top of Lambo's head (16x7)
 export const SPRITE_LAMBO_HORNS_WORN: SpriteMatrix = [
-  '.GG..........GG.',
-  'G##G........G##G',
-  '##B#........#B##',
-  '###B#......#B###',
-  '.####B....B####.',
-  '..####....####..',
+  '.G............G.',
+  '.#............#.',
+  '#G............G#',
+  '##............##',
+  '.##..........##.',
+  '..###......###..',
   '................',
+];
+
+// Moon Boots Pickup & HUD Icon (14x12) — lunar boot with spring sole
+export const SPRITE_MOON_BOOTS: SpriteMatrix = [
+  '....#####.....',
+  '....#CCC#.....',
+  '....#####.....',
+  '....#BBB#.....',
+  '....#####.....',
+  '....#######...',
+  '...#########..',
+  '...CCCCCCCC#..',
+  '....##..##....',
+  '...########...',
+  '....##..##....',
+  '...GGGGGGGG...',
+];
+
+// Animated Coiled Hoof Springs attached to the ends of Lambo's hooves during Moon Boots!
+export const SPRITE_HOOF_SPRING_COILED: SpriteMatrix = [
+  'CCCCC',
+  '.#.#.',
+  '#####',
+  '.GGG.',
+];
+
+export const SPRITE_HOOF_SPRING_EXTENDED: SpriteMatrix = [
+  'CCCCC',
+  '..#..',
+  '.###.',
+  '..#..',
+  '#####',
+  '.GGG.',
 ];
 
 // Lunar Time-Slow Hourglass Pickup (10x12)

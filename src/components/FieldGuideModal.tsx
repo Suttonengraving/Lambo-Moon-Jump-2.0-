@@ -12,6 +12,7 @@ import {
   SPRITE_MAGNET,
   SPRITE_METEOR,
   SPRITE_MINE,
+  SPRITE_MOON_BOOTS,
   SPRITE_MR_FUZZ_ICON,
   SPRITE_PROPELLER,
   SPRITE_ROCKET,
@@ -80,6 +81,13 @@ const POWERUPS: GuideItem[] = [
     sprite: SPRITE_GOLD_HELICOPTER,
   },
   {
+    name: 'Moon Boots',
+    subtitle: '12s · +25% jump · +33% slam jump',
+    description:
+      'Attaches bouncy coiled springs to the ends of Lambo’s hooves for 12 seconds — launching 25% higher on regular jumps and 33% higher when slamming down onto a platform!',
+    sprite: SPRITE_MOON_BOOTS,
+  },
+  {
     name: 'Donut Magnet',
     subtitle: '8.5s aura · Bonus value',
     description:
@@ -95,16 +103,16 @@ const POWERUPS: GuideItem[] = [
   },
   {
     name: 'Lunar Trampoline & Springs',
-    subtitle: 'High launch · Flip bonus',
+    subtitle: 'High launch · +5–8% stomped spring boost',
     description:
-      'Springs launch you skyward; wide gold trampolines trigger a 360-degree somersault with a +75 flip bonus.',
+      'Springs launch you skyward — and slamming straight down onto a regular spring gives an extra 5–8% boost! Wide gold trampolines trigger a 360-degree somersault with a +75 flip bonus.',
     sprite: SPRITE_TRAMPOLINE,
   },
   {
     name: 'Flamethrower Pack',
-    subtitle: 'Rare · 7.5s immunity · Space / Tap',
+    subtitle: 'Rare · 7.5s immunity · Always firing',
     description:
-      'Equips Lambo with goggles, a fuel tank, and hose. Grants full obstacle immunity and shoots flame whichever way he faces — tap Space or the screen button to toggle ON/OFF and roast Mr. Fuzz.',
+      'Equips Lambo with goggles, a fuel tank, and hose. Grants full obstacle immunity and continuously shoots flame whichever way he faces to roast Mr. Fuzz and hazards.',
     sprite: SPRITE_FLAMETHROWER,
   },
   {
@@ -296,7 +304,7 @@ export const FieldGuideModal: React.FC<FieldGuideModalProps> = ({ onClose }) => 
         <div className="flex items-center gap-1 border-b border-white/15 px-5 py-3">
           {(
             [
-              ['powerups', 'Power-Ups (13)'],
+              ['powerups', 'Power-Ups (14)'],
               ['obstacles', 'Obstacles (7)'],
               ['platforms', 'Platforms (5)'],
             ] as const

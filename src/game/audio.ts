@@ -642,6 +642,22 @@ class ArcadeAudio {
     }
   }
 
+  public playMoonBootsPickup(): void {
+    this.playSoftTone('triangle', 329.63, 659.25, 0.16, 0.075, 0, 2100);
+    this.playSoftTone('sine', 493.88, 987.77, 0.22, 0.08, 0.07, 2500);
+    this.playSoftTone('sine', 659.25, 1318.51, 0.2, 0.06, 0.14, 2800);
+  }
+
+  public playMoonBootsJump(isSlam = false): void {
+    if (isSlam) {
+      this.playSoftTone('triangle', 220, 740, 0.22, 0.095, 0, 2300);
+      this.playSoftTone('sine', 392, 1174.66, 0.26, 0.08, 0.04, 2700);
+    } else {
+      this.playSoftTone('triangle', 261.63, 659.25, 0.18, 0.078, 0, 2100);
+      this.playSoftTone('sine', 392, 880, 0.18, 0.055, 0.03, 2400);
+    }
+  }
+
   public playSlowMo(): void {
     this.playSoftTone('sine', 659.25, 220, 0.45, 0.08, 0, 1500);
     this.playSoftTone('triangle', 440, 164.81, 0.5, 0.055, 0.08, 1200);

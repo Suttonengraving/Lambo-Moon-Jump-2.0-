@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pause, Play, Volume2, VolumeX, Music, Settings, Flame } from 'lucide-react';
+import { Pause, Play, Volume2, VolumeX, Music, Settings } from 'lucide-react';
 import {
   SPRITE_DONUT,
   SPRITE_FALL_SHIELD,
@@ -7,6 +7,7 @@ import {
   SPRITE_GOLD_HELICOPTER,
   SPRITE_HORNS,
   SPRITE_MAGNET,
+  SPRITE_MOON_BOOTS,
   SPRITE_PROPELLER,
   SPRITE_ROCKET,
   SPRITE_SHIELD,
@@ -24,13 +25,13 @@ interface GameHudProps {
   onToggleSfxMute: () => void;
   onTogglePause: () => void;
   onOpenSettings: () => void;
-  onToggleFlamethrower: () => void;
 }
 
 const POWERUP_SPRITES: Record<ActivePowerUpStatus['kind'], SpriteMatrix> = {
   shield: SPRITE_SHIELD,
   fall_shield: SPRITE_FALL_SHIELD,
   horns: SPRITE_HORNS,
+  moon_boots: SPRITE_MOON_BOOTS,
   rocket: SPRITE_ROCKET,
   propeller: SPRITE_PROPELLER,
   gold_helicopter: SPRITE_GOLD_HELICOPTER,
@@ -43,6 +44,7 @@ const POWERUP_COLORS: Record<ActivePowerUpStatus['kind'], string> = {
   shield: '#8CE8FF',
   fall_shield: '#F5D061',
   horns: '#FFFFFF',
+  moon_boots: '#8CE8FF',
   rocket: '#F5D061',
   propeller: '#F5D061',
   gold_helicopter: '#F5D061',
@@ -59,7 +61,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleSfxMute,
   onTogglePause,
   onOpenSettings,
-  onToggleFlamethrower,
 }) => {
   const showPlayHud = hud.phase === 'PLAYING' || hud.phase === 'PAUSED';
   const showShieldHud = hud.totalShields > 0 || hud.autoShieldUnlocked || hud.hasHorns;
@@ -309,32 +310,6 @@ export const GameHud: React.FC<GameHudProps> = ({
           <p className="font-display text-sm tracking-wider text-[#F5D061] sm:text-base">
             {hud.bannerText}
           </p>
-        </div>
-      )}
-
-      {/* Active-Play Flamethrower Tap Toggle — sits cleanly ABOVE the slim bottom slam strip */}
-      {hud.phase === 'PLAYING' && hud.flamethrowerActive && (
-        <div className="mb-[10dvh] flex flex-col items-center">
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              if (e.pointerType === 'mouse' && e.button !== 0) return;
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleFlamethrower();
-            }}
-            aria-pressed={hud.flamethrowerFiring}
-            aria-label={hud.flamethrowerFiring ? 'Turn flamethrower off' : 'Turn flamethrower on'}
-            className={`pointer-events-auto flex items-center justify-center gap-2 border-2 px-5 py-2 font-mono text-xs font-bold tracking-wider transition-colors whitespace-nowrap ${
-              hud.flamethrowerFiring
-                ? 'border-[#FF6B6B] bg-[#FF6B6B] text-black'
-                : 'border-[#F5D061] bg-[#050608]/95 text-[#F5D061] hover:bg-[#F5D061] hover:text-black'
-            }`}
-          >
-            <Flame className="h-4 w-4" />
-            <span>{hud.flamethrowerFiring ? 'FLAME: ON' : 'FLAME: OFF'}</span>
-            <span className="hidden text-[10px] opacity-80 sm:inline">[SPACE]</span>
-          </button>
         </div>
       )}
     </div>

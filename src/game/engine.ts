@@ -17,11 +17,14 @@ import {
   SPRITE_GOLD_HELI_HAT_A,
   SPRITE_GOLD_HELI_HAT_B,
   SPRITE_GOLD_HELICOPTER,
+  SPRITE_HOOF_SPRING_COILED,
+  SPRITE_HOOF_SPRING_EXTENDED,
   SPRITE_HORNS,
   SPRITE_LAMBO_HORNS_WORN,
   SPRITE_MAGNET,
   SPRITE_METEOR,
   SPRITE_MINE,
+  SPRITE_MOON_BOOTS,
   SPRITE_MR_FUZZ_HEAD,
   SPRITE_MR_FUZZ_HEAD_CHOMP,
   SPRITE_MR_FUZZ_POT,
@@ -70,6 +73,9 @@ const STOMP_VEL = -740;
 const SHIELD_RESCUE_VEL = -1090;
 const FAST_DROP_VEL = 610;
 const SLAM_JUMP_MULT = 1.096; // ~20.1% higher jump height when bouncing down onto a platform
+const MOON_BOOTS_JUMP_MULT = Math.sqrt(1.25); // Exact +25% higher jump height with Moon Boots
+const MOON_BOOTS_SLAM_MULT = Math.sqrt(1.33); // Exact +33% higher jump height with Moon Boots + Slam
+const SPRING_SLAM_MULT = Math.sqrt(1.065); // +6.5% higher bounce (5-8% range) when stomping a regular spring
 const FAST_DROP_GRACE = 0.13; // Forgiveness window if Down is released right as feet land
 const SLAM_ASCENT_GUARD = 0.2; // Prevents lingering Down press from cutting off Slam Bounce lift
 
@@ -137,6 +143,7 @@ const GOLD_HELI_DURATION = PROPELLER_DURATION * 1.5; // 4.95s (1.5x normal prope
 const GOLD_HELI_COAST_OFF = 0.85; // Detaches early so Lambo never breaks landing platforms above him
 const GOLD_HELI_MIN_ALT = 750;
 const MAGNET_DURATION = 8.5;
+const MOON_BOOTS_DURATION = 12.0;
 const SLOWMO_DURATION = 6.5;
 const FLAMETHROWER_DURATION = 7.5;
 const COMBO_WINDOW = 2.9;
@@ -266,9 +273,9 @@ interface LamboEntity {
   goldHeliTimer: number;
   goldHeliDetached: boolean;
   magnetTimer: number;
+  moonBootsTimer: number;
   slowmoTimer: number;
   flamethrowerTimer: number;
-  flamethrowerFiring: boolean;
   autoShieldUnlocked: boolean;
   autoShieldReady: boolean;
   autoShieldCooldown: number;
@@ -422,9 +429,9 @@ export class LamboGameEngine {
       goldHeliTimer: 0,
       goldHeliDetached: false,
       magnetTimer: 0,
+      moonBootsTimer: 0,
       slowmoTimer: 0,
       flamethrowerTimer: 0,
-      flamethrowerFiring: false,
       autoShieldUnlocked: false,
       autoShieldReady: false,
       autoShieldCooldown: 0,
@@ -709,18 +716,6 @@ export class LamboGameEngine {
     this.controls.reset();
   }
 
-  /**
-   * Toggles Lambo's directional flame stream ON/OFF while the rare Flamethrower Pack is active.
-   */
-  public toggleFlamethrower(): boolean {
-    if (this.phase !== 'PLAYING' || this.lambo.flamethrowerTimer <= 0) return false;
-    this.lambo.flamethrowerFiring = !this.lambo.flamethrowerFiring;
-    arcadeAudio.unlock();
-    arcadeAudio.playFlameToggle(this.lambo.flamethrowerFiring);
-    this.emitHud(true);
-    return true;
-  }
-
   private resetWorld(): void {
     this.cameraY = 0;
     this.maxAltitude = 0;
@@ -955,22 +950,25 @@ export class LamboGameEngine {
         } else if (altAtSpawn > 130 && itemRoll < 0.062) {
           // Normal Propeller Beanie (0.024 spawn slice)
           item = { kind: 'propeller', collected: false, extended: false, offsetX: pw / 2 - 14 };
-        } else if (altAtSpawn > 190 && !this.lambo.hasHorns && itemRoll < 0.084) {
+        } else if (itemRoll < 0.088) {
+          // Moon Boots (available right from 0m+ at normal rarity, 12s duration)
+          item = { kind: 'moon_boots', collected: false, extended: false, offsetX: pw / 2 - 14 };
+        } else if (altAtSpawn > 190 && !this.lambo.hasHorns && itemRoll < 0.11) {
           // Lambo Horns — separate shield-type power-up (stays until broken headbutting an enemy from below!)
           item = { kind: 'horns', collected: false, extended: false, offsetX: pw / 2 - 14 };
-        } else if (altAtSpawn > 160 && itemRoll < 0.112) {
+        } else if (altAtSpawn > 160 && itemRoll < 0.138) {
           // Enemy Shield pickup (stackable up to 3 total shields)
           item = { kind: 'shield', collected: false, extended: false, offsetX: pw / 2 - 12 };
-        } else if (altAtSpawn > 240 && itemRoll < 0.132) {
+        } else if (altAtSpawn > 240 && itemRoll < 0.158) {
           // Dedicated Fall Shield pickup (max 1 held at once)
           item = { kind: 'fall_shield', collected: false, extended: false, offsetX: pw / 2 - 12 };
-        } else if (altAtSpawn > 120 && itemRoll < 0.16) {
+        } else if (altAtSpawn > 120 && itemRoll < 0.186) {
           item = { kind: 'magnet', collected: false, extended: false, offsetX: pw / 2 - 12 };
-        } else if (altAtSpawn > 280 && itemRoll < 0.182) {
+        } else if (altAtSpawn > 280 && itemRoll < 0.208) {
           item = { kind: 'slowmo', collected: false, extended: false, offsetX: pw / 2 - 10 };
-        } else if (altAtSpawn > 180 && itemRoll < 0.22) {
+        } else if (altAtSpawn > 180 && itemRoll < 0.246) {
           item = { kind: 'trampoline', collected: false, extended: false, offsetX: pw / 2 - 18 };
-        } else if (itemRoll < 0.305) {
+        } else if (itemRoll < 0.331) {
           item = { kind: 'spring', collected: false, extended: false, offsetX: pw / 2 - 12 };
         }
 
@@ -1510,12 +1508,12 @@ export class LamboGameEngine {
 
     // Active power-up timers
     if (this.lambo.magnetTimer > 0) this.lambo.magnetTimer = Math.max(0, this.lambo.magnetTimer - dt);
+    if (this.lambo.moonBootsTimer > 0) {
+      this.lambo.moonBootsTimer = Math.max(0, this.lambo.moonBootsTimer - dt);
+    }
     if (this.lambo.slowmoTimer > 0) this.lambo.slowmoTimer = Math.max(0, this.lambo.slowmoTimer - dt);
     if (this.lambo.flamethrowerTimer > 0) {
       this.lambo.flamethrowerTimer = Math.max(0, this.lambo.flamethrowerTimer - dt);
-      if (this.lambo.flamethrowerTimer <= 0) {
-        this.lambo.flamethrowerFiring = false;
-      }
     }
     if (this.lambo.invulnTimer > 0) this.lambo.invulnTimer = Math.max(0, this.lambo.invulnTimer - dt);
     if (this.lambo.shieldVisualTimer > 0) {
@@ -1795,19 +1793,29 @@ export class LamboGameEngine {
             prevBottom <= p.y + 10 &&
             currBottom >= sy
           ) {
+            const isSlamSpring = this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
             this.lambo.y = sy - LAMBO_H;
-            this.lambo.vy = SPRING_VEL;
+            this.lambo.vy = isSlamSpring ? SPRING_VEL * SPRING_SLAM_MULT : SPRING_VEL;
             this.lambo.isFastDropping = false;
             this.lambo.fastDropGraceTimer = 0;
             this.lambo.slamAscentGuardTimer = SLAM_ASCENT_GUARD;
-            this.lambo.squishTimer = 0.14;
-            this.lambo.stretchTimer = 0.22;
+            this.lambo.squishTimer = isSlamSpring ? 0.16 : 0.14;
+            this.lambo.stretchTimer = isSlamSpring ? 0.26 : 0.22;
             p.item.extended = true;
             p.springAnim = 0.45;
-            this.triggerShake(4);
+            this.triggerShake(isSlamSpring ? 4.8 : 4);
+            if (isSlamSpring) {
+              this.triggerSlamHaptic(18);
+            }
             arcadeAudio.playSpring();
             this.spawnParticles(sx + 12, sy, 12, 160, -80, 90, 0.35, '#FFFFFF');
-            this.addFloatingText(sx + 12, sy - 10, 'BOING!', '#FFFFFF');
+            if (isSlamSpring) {
+              this.spawnParticles(sx + 12, sy, 10, 220, -100, 60, 0.38, '#F5D061');
+              this.spawnParticles(sx + 12, sy, 8, 190, -70, 50, 0.34, '#8CE8FF');
+              this.addFloatingText(sx + 12, sy - 10, 'SUPER BOING!', '#F5D061');
+            } else {
+              this.addFloatingText(sx + 12, sy - 10, 'BOING!', '#FFFFFF');
+            }
             break;
           }
         }
@@ -1847,26 +1855,36 @@ export class LamboGameEngine {
           currBottom >= p.y
         ) {
           const isSlamBounce = this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
-          const jumpMult = isSlamBounce ? SLAM_JUMP_MULT : 1;
+          const hasMoonBoots = this.lambo.moonBootsTimer > 0;
+          const jumpMult = hasMoonBoots
+            ? isSlamBounce
+              ? MOON_BOOTS_SLAM_MULT
+              : MOON_BOOTS_JUMP_MULT
+            : isSlamBounce
+            ? SLAM_JUMP_MULT
+            : 1;
           const landCx = this.lambo.x + LAMBO_W / 2;
 
           this.lambo.y = p.y - LAMBO_H;
           this.lambo.isFastDropping = false;
           this.lambo.fastDropGraceTimer = 0;
           this.lambo.slamAscentGuardTimer = isSlamBounce ? SLAM_ASCENT_GUARD : 0.08;
-          this.lambo.squishTimer = isSlamBounce ? 0.16 : 0.11;
-          this.lambo.stretchTimer = isSlamBounce ? 0.22 : 0.14;
+          this.lambo.squishTimer = isSlamBounce || hasMoonBoots ? 0.16 : 0.11;
+          this.lambo.stretchTimer = isSlamBounce || hasMoonBoots ? 0.24 : 0.14;
 
           if (p.kind === 'fragile') {
             p.broken = true;
             this.lambo.vy = JUMP_VEL * jumpMult;
-            if (isSlamBounce) arcadeAudio.playSlamJump(false);
+            if (hasMoonBoots) arcadeAudio.playMoonBootsJump(isSlamBounce);
+            else if (isSlamBounce) arcadeAudio.playSlamJump(false);
             arcadeAudio.playBreak();
             this.spawnParticles(p.x + p.w / 2, p.y + 4, 14, 190, 20, 150, 0.42, '#FFFFFF');
           } else if (p.kind === 'ice') {
             this.lambo.vy = ICE_JUMP_VEL * jumpMult;
             this.lambo.iceSlideTimer = 0.9;
-            if (isSlamBounce) {
+            if (hasMoonBoots) {
+              arcadeAudio.playMoonBootsJump(isSlamBounce);
+            } else if (isSlamBounce) {
               arcadeAudio.playSlamJump(true);
             } else {
               arcadeAudio.playIceJump();
@@ -1875,7 +1893,9 @@ export class LamboGameEngine {
           } else if (p.kind === 'conveyor') {
             this.lambo.vy = JUMP_VEL * jumpMult;
             this.lambo.vx = Math.max(-MAX_VX, Math.min(MAX_VX, this.lambo.vx + p.conveyorDir * 195));
-            if (isSlamBounce) {
+            if (hasMoonBoots) {
+              arcadeAudio.playMoonBootsJump(isSlamBounce);
+            } else if (isSlamBounce) {
               arcadeAudio.playSlamJump(false);
             } else {
               arcadeAudio.playJump();
@@ -1883,7 +1903,9 @@ export class LamboGameEngine {
             this.spawnParticles(landCx, p.y, 7, 120, -25, 40, 0.25, '#FFFFFF');
           } else {
             this.lambo.vy = JUMP_VEL * jumpMult;
-            if (isSlamBounce) {
+            if (hasMoonBoots) {
+              arcadeAudio.playMoonBootsJump(isSlamBounce);
+            } else if (isSlamBounce) {
               arcadeAudio.playSlamJump(false);
             } else {
               arcadeAudio.playJump();
@@ -1891,8 +1913,13 @@ export class LamboGameEngine {
             this.spawnParticles(landCx, p.y, 6, 95, -25, 45, 0.25, '#FFFFFF');
           }
 
+          if (hasMoonBoots && !isSlamBounce) {
+            // Crisp lunar hoof-spring puff on +25% Moon Boots bounces
+            this.spawnParticles(landCx, p.y, 8, 175, -55, 25, 0.32, '#8CE8FF');
+          }
+
           if (isSlamBounce) {
-            this.triggerShake(2.2);
+            this.triggerShake(hasMoonBoots ? 2.5 : 2.2);
             this.triggerSlamHaptic(18);
             // Crisp sideways & upward pixel impact puff for Slam Bounce feedback
             this.spawnParticles(landCx, p.y, 10, 240, -65, 25, 0.34, '#FFFFFF');
@@ -1904,13 +1931,13 @@ export class LamboGameEngine {
               -90,
               30,
               0.38,
-              p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
+              hasMoonBoots || p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
             );
             this.addFloatingText(
               landCx,
               p.y - 10,
-              'BOOST!',
-              p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
+              hasMoonBoots ? 'MOON SLAM!' : 'BOOST!',
+              hasMoonBoots || p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
             );
           }
           break;
@@ -1983,9 +2010,9 @@ export class LamboGameEngine {
       }
     }
 
-    // Active Flamethrower directional stream particles & hitbox bounds
+    // Active Flamethrower directional stream particles & hitbox bounds (always ON while active!)
     let flameActiveBox: { x1: number; x2: number; y1: number; y2: number } | null = null;
-    if (this.lambo.flamethrowerTimer > 0 && this.lambo.flamethrowerFiring) {
+    if (this.lambo.flamethrowerTimer > 0) {
       const nozzleX = this.lambo.facingLeft ? this.lambo.x - 6 : this.lambo.x + LAMBO_W + 6;
       const nozzleY = this.lambo.y + 24;
       const dir = this.lambo.facingLeft ? -1 : 1;
@@ -2620,6 +2647,12 @@ export class LamboGameEngine {
       arcadeAudio.playMagnetPickup();
       this.spawnParticles(x, y, 12, 160, -120, 120, 0.38, '#F5D061');
       this.addFloatingText(x, y, 'DONUT MAGNET!', '#F5D061');
+    } else if (kind === 'moon_boots') {
+      this.lambo.moonBootsTimer = MOON_BOOTS_DURATION;
+      arcadeAudio.playMoonBootsPickup();
+      this.spawnParticles(x, y, 16, 190, -140, 120, 0.42, '#8CE8FF');
+      this.spawnParticles(x, y, 10, 160, -110, 100, 0.36, '#FFFFFF');
+      this.addFloatingText(x, y, 'MOON BOOTS!', '#8CE8FF');
     } else if (kind === 'slowmo') {
       this.lambo.slowmoTimer = SLOWMO_DURATION;
       arcadeAudio.playSlowMo();
@@ -2627,7 +2660,6 @@ export class LamboGameEngine {
       this.addFloatingText(x, y, 'TIME SLOW 2X!', '#8CE8FF');
     } else if (kind === 'flamethrower') {
       this.lambo.flamethrowerTimer = FLAMETHROWER_DURATION;
-      this.lambo.flamethrowerFiring = true;
       this.triggerShake(4);
       arcadeAudio.playFlamethrowerPickup();
       this.spawnParticles(x, y, 18, 220, -150, 140, 0.46, '#FF6B6B');
@@ -2646,7 +2678,7 @@ export class LamboGameEngine {
     if (this.lambo.flamethrowerTimer > 0) {
       activePowerUps.push({
         kind: 'flamethrower',
-        label: this.lambo.flamethrowerFiring ? 'FLAME ON' : 'FLAME OFF',
+        label: 'FLAMETHROWER',
         remaining: this.lambo.flamethrowerTimer,
         maxDuration: FLAMETHROWER_DURATION,
       });
@@ -2673,6 +2705,14 @@ export class LamboGameEngine {
         label: 'PROPELLER',
         remaining: this.lambo.propellerTimer,
         maxDuration: PROPELLER_DURATION,
+      });
+    }
+    if (this.lambo.moonBootsTimer > 0) {
+      activePowerUps.push({
+        kind: 'moon_boots',
+        label: 'MOON BOOTS',
+        remaining: this.lambo.moonBootsTimer,
+        maxDuration: MOON_BOOTS_DURATION,
       });
     }
     if (this.lambo.magnetTimer > 0) {
@@ -2706,7 +2746,6 @@ export class LamboGameEngine {
       zoneId: zone.id,
       fullMoonReached: this.fullMoonReached,
       flamethrowerActive: this.lambo.flamethrowerTimer > 0,
-      flamethrowerFiring: this.lambo.flamethrowerTimer > 0 && this.lambo.flamethrowerFiring,
       enemyShields,
       hasFallShield: this.lambo.hasFallShield,
       totalShields,
@@ -3222,6 +3261,9 @@ export class LamboGameEngine {
         case 'horns':
           drawSpriteMatrix(ctx, SPRITE_HORNS, ix, sy - 22 + bob, 2, false);
           break;
+        case 'moon_boots':
+          drawSpriteMatrix(ctx, SPRITE_MOON_BOOTS, ix, sy - 25 + bob, 2, false);
+          break;
         case 'slowmo':
           drawSpriteMatrix(ctx, SPRITE_SLOWMO, ix, sy - 26 + bob, 2, false);
           break;
@@ -3467,9 +3509,7 @@ export class LamboGameEngine {
     const hasFlamethrower = this.lambo.flamethrowerTimer > 0;
     if (hasFlamethrower) {
       const auraPulse = 36 + Math.sin(this.globalTime * 11) * 2;
-      ctx.strokeStyle = this.lambo.flamethrowerFiring
-        ? 'rgba(255, 107, 107, 0.78)'
-        : 'rgba(245, 208, 97, 0.62)';
+      ctx.strokeStyle = 'rgba(255, 107, 107, 0.78)';
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -3526,9 +3566,19 @@ export class LamboGameEngine {
       drawSpriteMatrix(ctx, SPRITE_FLAME_GOGGLES, gogglesX, gogglesY, 2, this.lambo.facingLeft);
     }
 
+    // Direction-aware head crown center so hats & horns sit snugly on Lambo's actual head
+    const headCrownX = this.lambo.facingLeft ? 5 : -5;
+
     // Lambo Horns power-up worn on Lambo's head until broken!
     if (this.lambo.hasHorns) {
-      drawSpriteMatrix(ctx, SPRITE_LAMBO_HORNS_WORN, -16, -LAMBO_H / 2 - 6, 2, this.lambo.facingLeft);
+      drawSpriteMatrix(
+        ctx,
+        SPRITE_LAMBO_HORNS_WORN,
+        headCrownX - 16,
+        -LAMBO_H / 2 - 4,
+        2,
+        this.lambo.facingLeft
+      );
     }
 
     // Spinning Golden Helicopter on Lambo's head (detaches early before peak landing!)
@@ -3537,14 +3587,26 @@ export class LamboGameEngine {
         Math.floor(this.globalTime * 28) % 2 === 0
           ? SPRITE_GOLD_HELI_HAT_A
           : SPRITE_GOLD_HELI_HAT_B;
-      drawSpriteMatrix(ctx, heliFrame, -18, -LAMBO_H / 2 - 12, 2, false);
+      drawSpriteMatrix(ctx, heliFrame, headCrownX - 18, -LAMBO_H / 2 - 8, 2, false);
     } else if (this.lambo.propellerTimer > 0) {
-      // Spinning Propeller Hat on Lambo's head!
+      // Spinning Propeller Hat fitted snugly onto Lambo's head crown!
       const propFrame =
         Math.floor(this.globalTime * 24) % 2 === 0
           ? SPRITE_PROPELLER_HAT_A
           : SPRITE_PROPELLER_HAT_B;
-      drawSpriteMatrix(ctx, propFrame, -16, -LAMBO_H / 2 - 8, 2, false);
+      drawSpriteMatrix(ctx, propFrame, headCrownX - 14, -LAMBO_H / 2 - 4, 2, false);
+    }
+
+    // Moon Boots: animated coiled springs attached directly to the ends of Lambo's hooves!
+    if (this.lambo.moonBootsTimer > 0) {
+      const springExtended =
+        this.lambo.squishTimer <= 0 && (this.lambo.stretchTimer > 0 || this.lambo.vy < -180);
+      const hoofSpring = springExtended ? SPRITE_HOOF_SPRING_EXTENDED : SPRITE_HOOF_SPRING_COILED;
+      const springY = this.lambo.squishTimer > 0 ? LAMBO_H / 2 - 3 : LAMBO_H / 2 - 1;
+      const hoof1X = this.lambo.facingLeft ? -3 : -17;
+      const hoof2X = this.lambo.facingLeft ? 7 : -7;
+      drawSpriteMatrix(ctx, hoofSpring, hoof1X, springY, 2, false);
+      drawSpriteMatrix(ctx, hoofSpring, hoof2X, springY, 2, false);
     }
 
     ctx.restore();
@@ -3580,43 +3642,36 @@ export class LamboGameEngine {
       ctx.fillStyle = '#FF6B6B';
       ctx.fillRect(Math.round(nozzleX + dir * 5 - (dir > 0 ? 1 : 2)), nozzleY - 2, 3, 4);
 
-      if (this.lambo.flamethrowerFiring) {
-        // Layered directional roaring flame jet (~112px forward)
-        const baseX = nozzleX + dir * 6;
-        const tWave = this.globalTime * 28;
-        const segments = 14;
-        for (let s = 0; s < segments; s++) {
-          const frac = s / segments;
-          const segDist = frac * 106;
-          const wobbleY = Math.sin(tWave - s * 0.85) * (2 + frac * 7);
-          const halfH = Math.max(3, Math.round((4 + frac * 13) * (1 - frac * 0.25)));
-          const segW = 10;
-          const drawX = dir > 0 ? baseX + segDist : baseX - segDist - segW;
-          const drawY = nozzleY + wobbleY;
+      // Layered directional roaring flame jet (~112px forward — always firing while active!)
+      const baseX = nozzleX + dir * 6;
+      const tWave = this.globalTime * 28;
+      const segments = 14;
+      for (let s = 0; s < segments; s++) {
+        const frac = s / segments;
+        const segDist = frac * 106;
+        const wobbleY = Math.sin(tWave - s * 0.85) * (2 + frac * 7);
+        const halfH = Math.max(3, Math.round((4 + frac * 13) * (1 - frac * 0.25)));
+        const segW = 10;
+        const drawX = dir > 0 ? baseX + segDist : baseX - segDist - segW;
+        const drawY = nozzleY + wobbleY;
 
-          // Outer coral-red flame tongue
-          ctx.fillStyle = '#FF6B6B';
-          ctx.fillRect(Math.round(drawX), Math.round(drawY - halfH), segW, halfH * 2);
+        // Outer coral-red flame tongue
+        ctx.fillStyle = '#FF6B6B';
+        ctx.fillRect(Math.round(drawX), Math.round(drawY - halfH), segW, halfH * 2);
 
-          // Mid golden flame body
-          if (frac < 0.78) {
-            const midH = Math.max(2, Math.round(halfH * 0.68));
-            ctx.fillStyle = '#F5D061';
-            ctx.fillRect(Math.round(drawX), Math.round(drawY - midH), segW, midH * 2);
-          }
-
-          // Hot white ignition core near nozzle
-          if (frac < 0.42) {
-            const coreH = Math.max(2, Math.round(halfH * 0.36));
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(Math.round(drawX), Math.round(drawY - coreH), segW, coreH * 2);
-          }
+        // Mid golden flame body
+        if (frac < 0.78) {
+          const midH = Math.max(2, Math.round(halfH * 0.68));
+          ctx.fillStyle = '#F5D061';
+          ctx.fillRect(Math.round(drawX), Math.round(drawY - midH), segW, midH * 2);
         }
-      } else {
-        // Tiny flickering pilot light at nozzle tip when flame is toggled OFF
-        const pilotFlicker = Math.floor(this.globalTime * 16) % 2 === 0;
-        ctx.fillStyle = pilotFlicker ? '#F5D061' : '#FF6B6B';
-        ctx.fillRect(Math.round(nozzleX + dir * 7 - 1), nozzleY - 2, 3, 4);
+
+        // Hot white ignition core near nozzle
+        if (frac < 0.42) {
+          const coreH = Math.max(2, Math.round(halfH * 0.36));
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(Math.round(drawX), Math.round(drawY - coreH), segW, coreH * 2);
+        }
       }
     }
 

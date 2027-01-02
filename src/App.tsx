@@ -67,7 +67,6 @@ const INITIAL_HUD: HudSnapshot = {
   autoShieldCooldown: 0,
   activePowerUps: [],
   flamethrowerActive: false,
-  flamethrowerFiring: false,
   bannerText: null,
   runSummary: null,
 };
@@ -279,11 +278,6 @@ export default function App() {
     setIsSfxMuted(next);
   }, []);
 
-  const handleToggleFlamethrower = useCallback(() => {
-    arcadeAudio.unlock();
-    engineRef.current?.toggleFlamethrower();
-  }, []);
-
   const handleCommitCallsign = useCallback((nextName: string) => {
     const saved = saveCallsign(nextName);
     setCallsign(saved);
@@ -439,9 +433,6 @@ export default function App() {
         } else if (phase === 'PAUSED') {
           e.preventDefault();
           engine.togglePause();
-        } else if (phase === 'PLAYING' && (e.code === 'Space' || e.key === ' ')) {
-          e.preventDefault();
-          engine.toggleFlamethrower();
         }
       }
     };
@@ -636,7 +627,6 @@ export default function App() {
         onToggleSfxMute={handleToggleSfxMute}
         onTogglePause={handleTogglePause}
         onOpenSettings={handleOpenSettings}
-        onToggleFlamethrower={handleToggleFlamethrower}
       />
 
       {/* TITLE SCREEN OVERLAY — Title lockup sits cleanly ABOVE the upper-right smiling sliver moon */}
