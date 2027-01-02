@@ -58,6 +58,13 @@ const INITIAL_HUD: HudSnapshot = {
   zoneName: 'Starry Night',
   zoneId: 'starry_night',
   fullMoonReached: false,
+  enemyShields: 0,
+  hasFallShield: false,
+  totalShields: 0,
+  hasHorns: false,
+  shieldVisualActive: false,
+  autoShieldUnlocked: false,
+  autoShieldCooldown: 0,
   activePowerUps: [],
   flamethrowerActive: false,
   flamethrowerFiring: false,
@@ -272,11 +279,6 @@ export default function App() {
     setIsSfxMuted(next);
   }, []);
 
-  const handleSteerPress = useCallback((dir: 'left' | 'right' | 'down', active: boolean) => {
-    arcadeAudio.unlock();
-    engineRef.current?.setHeldInput(dir, active);
-  }, []);
-
   const handleToggleFlamethrower = useCallback(() => {
     arcadeAudio.unlock();
     engineRef.current?.toggleFlamethrower();
@@ -338,7 +340,37 @@ export default function App() {
     setFeedback(deleteFeedbackEntry(id));
   }, []);
 
-  // Keyboard controls & window blur hygiene
+  // Immediately clear all held inputs whenever any modal or Classic overlay opens
+  useEffect(() => {
+    if (anyModalOpen) {
+      engineRef.current?.clearInputs();
+    }
+  }, [anyModalOpen]);
+
+  // Keep latest UI flags & callbacks in a ref so window listeners stay mounted cleanly
+  // without tearing down mid-keypress when modals or state flags toggle.
+  const controlCtxRef = useRef({
+    anyModalOpen,
+    showClassicMode,
+    showSettings,
+    showLeaderboard,
+    showFieldGuide,
+    handleStartRun,
+    handleToggleMusicMute,
+    handleToggleSfxMute,
+  });
+  controlCtxRef.current = {
+    anyModalOpen,
+    showClassicMode,
+    showSettings,
+    showLeaderboard,
+    showFieldGuide,
+    handleStartRun,
+    handleToggleMusicMute,
+    handleToggleSfxMute,
+  };
+
+  // Unified Keyboard & Global Anti-Stick Lifecycle Listeners (mounted once)
   useEffect(() => {
     const isTypingInInput = (target: EventTarget | null): boolean => {
       if (!(target instanceof HTMLElement)) return false;
@@ -351,17 +383,18 @@ export default function App() {
 
       const engine = engineRef.current;
       if (!engine) return;
+      const ctx = controlCtxRef.current;
 
       // Let Escape close whichever modal or Classic v1.0 overlay is open
       if (e.key === 'Escape') {
         if (e.repeat) return;
-        if (showClassicMode) {
+        if (ctx.showClassicMode) {
           setShowClassicMode(false);
-        } else if (showSettings) {
+        } else if (ctx.showSettings) {
           setShowSettings(false);
-        } else if (showLeaderboard) {
+        } else if (ctx.showLeaderboard) {
           setShowLeaderboard(false);
-        } else if (showFieldGuide) {
+        } else if (ctx.showFieldGuide) {
           setShowFieldGuide(false);
         } else if (engine.getPhase() === 'PLAYING' || engine.getPhase() === 'PAUSED') {
           engine.togglePause();
@@ -370,146 +403,223 @@ export default function App() {
       }
 
       // When Classic v1.0 or a modal is open, keep game keyboard shortcuts disabled
-      if (anyModalOpen) return;
+      if (ctx.anyModalOpen) return;
 
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        engine.setHeldInput('left', true);
-      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        engine.setHeldInput('right', true);
-      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
-        engine.setHeldInput('down', true);
-      } else if (e.key === 'n' || e.key === 'N') {
-        if (!e.repeat) handleToggleMusicMute();
-      } else if (e.key === 'm' || e.key === 'M') {
-        if (!e.repeat) handleToggleSfxMute();
-      } else if (e.key === 'p' || e.key === 'P') {
+      // Physical-code directional & dive controls (prevents Shift/CapsLock/key-alias stick)
+      if (engine.handleKeyDown(e.code, e.key)) {
+        if (
+          e.code === 'ArrowLeft' ||
+          e.code === 'ArrowRight' ||
+          e.code === 'ArrowDown' ||
+          e.code === 'ArrowUp'
+        ) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyN' || e.key === 'n' || e.key === 'N') {
+        if (!e.repeat) ctx.handleToggleMusicMute();
+      } else if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
+        if (!e.repeat) ctx.handleToggleSfxMute();
+      } else if (e.code === 'KeyP' || e.key === 'p' || e.key === 'P') {
         if (!e.repeat) engine.togglePause();
-      } else if (e.key === ' ' || e.key === 'Enter') {
+      } else if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
         if (e.repeat) return;
         const phase = engine.getPhase();
         if (phase === 'TITLE') {
           e.preventDefault();
-          handleStartRun();
+          ctx.handleStartRun();
         } else if (phase === 'GAMEOVER') {
           // Guard against accidental instant restart during frantic enemy-hit collisions
           if (engine.canRestartFromGameOver()) {
             e.preventDefault();
-            handleStartRun();
+            ctx.handleStartRun();
           }
         } else if (phase === 'PAUSED') {
           e.preventDefault();
           engine.togglePause();
-        } else if (phase === 'PLAYING' && e.key === ' ') {
-          if (engine.toggleFlamethrower()) {
-            e.preventDefault();
-          }
+        } else if (phase === 'PLAYING' && (e.code === 'Space' || e.key === ' ')) {
+          e.preventDefault();
+          engine.toggleFlamethrower();
         }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      // Always process key releases regardless of focus/modal so held keys never latch
+      engineRef.current?.handleKeyUp(e.code, e.key);
+    };
+
+    const onWindowPointerMove = (e: PointerEvent) => {
       const engine = engineRef.current;
-      if (!engine) return;
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        engine.setHeldInput('left', false);
-      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        engine.setHeldInput('right', false);
-      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
-        engine.setHeldInput('down', false);
+      if (!engine || controlCtxRef.current.anyModalOpen || engine.getPhase() !== 'PLAYING') return;
+      const isPrimaryHeld = e.pointerType === 'mouse' ? (e.buttons & 1) === 1 : true;
+      engine.handlePointerMove(e.pointerId, e.clientX, e.clientY, isPrimaryHeld);
+    };
+
+    const onWindowPointerEnd = (e: PointerEvent) => {
+      // Catch releases even if a finger or mouse leaves the canvas/window
+      engineRef.current?.handlePointerUp(e.pointerId);
+    };
+
+    const onWindowContextMenu = (e: MouseEvent) => {
+      // Suppress browser long-press/right-click menu during play WITHOUT wiping active steering holds!
+      const engine = engineRef.current;
+      if (engine && engine.getPhase() === 'PLAYING' && !controlCtxRef.current.anyModalOpen) {
+        e.preventDefault();
       }
     };
 
-    const onBlur = () => {
-      engineRef.current?.clearHeldInputs();
+    const onHardResetInputs = () => {
+      engineRef.current?.clearInputs();
     };
 
     const onVisibilityChange = () => {
       if (document.hidden) {
+        engineRef.current?.clearInputs();
         engineRef.current?.pauseIfPlaying();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
+    window.addEventListener('pointermove', onWindowPointerMove);
+    window.addEventListener('pointerup', onWindowPointerEnd);
+    window.addEventListener('pointercancel', onWindowPointerEnd);
+    window.addEventListener('contextmenu', onWindowContextMenu);
+    window.addEventListener('blur', onHardResetInputs);
+    window.addEventListener('pagehide', onHardResetInputs);
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Native non-passive touch guards on canvas (mirrors Classic v1.0) so mobile OS
+    // long-press callouts, scroll, and pull-to-refresh never interrupt sustained holds
+    const canvas = canvasRef.current;
+    const onNativeTouchGuard = (e: TouchEvent) => {
+      const engine = engineRef.current;
+      if (engine && engine.getPhase() === 'PLAYING' && !controlCtxRef.current.anyModalOpen) {
+        e.preventDefault();
+      }
+    };
+    const onNativeTouchReconcile = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        engineRef.current?.clearTouchPointers();
+      }
+    };
+
+    const onNativeGestureSuppress = (e: Event) => {
+      const engine = engineRef.current;
+      if (engine && engine.getPhase() === 'PLAYING' && !controlCtxRef.current.anyModalOpen) {
+        e.preventDefault();
+      }
+    };
+
+    if (canvas) {
+      canvas.addEventListener('touchstart', onNativeTouchGuard, { passive: false });
+      canvas.addEventListener('touchmove', onNativeTouchGuard, { passive: false });
+      canvas.addEventListener('touchend', onNativeTouchReconcile);
+      canvas.addEventListener('touchcancel', onNativeTouchReconcile);
+      canvas.addEventListener('selectstart', onNativeGestureSuppress);
+      canvas.addEventListener('dragstart', onNativeGestureSuppress);
+    }
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowPointerEnd);
+      window.removeEventListener('pointercancel', onWindowPointerEnd);
+      window.removeEventListener('contextmenu', onWindowContextMenu);
+      window.removeEventListener('blur', onHardResetInputs);
+      window.removeEventListener('pagehide', onHardResetInputs);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (canvas) {
+        canvas.removeEventListener('touchstart', onNativeTouchGuard);
+        canvas.removeEventListener('touchmove', onNativeTouchGuard);
+        canvas.removeEventListener('touchend', onNativeTouchReconcile);
+        canvas.removeEventListener('touchcancel', onNativeTouchReconcile);
+        canvas.removeEventListener('selectstart', onNativeGestureSuppress);
+        canvas.removeEventListener('dragstart', onNativeGestureSuppress);
+      }
     };
-  }, [
-    anyModalOpen,
-    handleStartRun,
-    handleToggleMusicMute,
-    handleToggleSfxMute,
-    showClassicMode,
-    showFieldGuide,
-    showLeaderboard,
-    showSettings,
-  ]);
+  }, []);
 
-  // Title Screen Lambo poke ("baa!" with 2s cooldown) & active-play touch steering
-  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (hud.phase !== 'TITLE' || anyModalOpen) {
-      if (hoveringTitleLambo) setHoveringTitleLambo(false);
+  // Unified Canvas Pointer Handlers (Touch + Mouse Drag screen zones + Title Lambo "baa!" poke)
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    arcadeAudio.unlock();
+
+    if (hud.phase === 'TITLE' && !anyModalOpen) {
+      engineRef.current?.pokeTitleLambo(e.clientX, e.clientY);
       return;
     }
-    const over = engineRef.current?.isPointOnTitleLambo(e.clientX, e.clientY) ?? false;
-    if (over !== hoveringTitleLambo) {
-      setHoveringTitleLambo(over);
+
+    if (hud.phase !== 'PLAYING' || anyModalOpen) return;
+    e.preventDefault();
+    // Capture mouse drags only; touch pointers track reliably via window listeners
+    // without risking spurious mid-hold `lostpointercapture` cancels on mobile/iframes
+    if (e.pointerType === 'mouse') {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore pointer capture errors on synthetic events
+      }
     }
+    engineRef.current?.handlePointerDown(e.pointerId, e.clientX, e.clientY, e.pointerType);
   };
 
-  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (hud.phase === 'TITLE' && !anyModalOpen) {
-      arcadeAudio.unlock();
-      engineRef.current?.pokeTitleLambo(e.clientX, e.clientY);
-    }
-  };
-
-  const handleCanvasTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    arcadeAudio.unlock();
-    if (hud.phase === 'TITLE' && !anyModalOpen) {
-      if (e.touches.length > 0) {
-        engineRef.current?.pokeTitleLambo(e.touches[0].clientX, e.touches[0].clientY);
+      const over = engineRef.current?.isPointOnTitleLambo(e.clientX, e.clientY) ?? false;
+      if (over !== hoveringTitleLambo) {
+        setHoveringTitleLambo(over);
       }
       return;
     }
+
+    if (hoveringTitleLambo) {
+      setHoveringTitleLambo(false);
+    }
+
     if (hud.phase !== 'PLAYING' || anyModalOpen) return;
-    if (e.touches.length > 0) {
-      engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
+    const isPrimaryHeld = e.pointerType === 'mouse' ? (e.buttons & 1) === 1 : true;
+    engineRef.current?.handlePointerMove(e.pointerId, e.clientX, e.clientY, isPrimaryHeld);
+  };
+
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    engineRef.current?.handlePointerUp(e.pointerId);
+    if (e.pointerType === 'mouse') {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore release errors
+      }
     }
   };
 
-  const handleCanvasTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    if (hud.phase !== 'PLAYING' || anyModalOpen) return;
-    if (e.touches.length > 0) {
-      engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
-    }
-  };
-
-  const handleCanvasTouchEnd = (e: React.TouchEvent<HTMLCanvasElement>) => {
-    if (e.touches.length === 0) {
-      engineRef.current?.setTouchSide(null);
-    } else if (hud.phase === 'PLAYING' && !anyModalOpen) {
-      engineRef.current?.handleCanvasPointer(e.touches[0].clientX);
+  const handleCanvasLostPointerCapture = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse') {
+      engineRef.current?.handlePointerUp(e.pointerId);
     }
   };
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-[#050608] text-white">
+    <main
+      className={`relative h-dvh w-screen overflow-hidden bg-[#050608] text-white select-none ${
+        hud.phase === 'PLAYING' && !anyModalOpen ? 'touch-none' : ''
+      }`}
+    >
       {/* Isolated Full-Viewport 60fps Starry Night Canvas */}
       <canvas
         ref={canvasRef}
-        onPointerMove={handleCanvasPointerMove}
         onPointerDown={handleCanvasPointerDown}
-        onTouchStart={handleCanvasTouchStart}
-        onTouchMove={handleCanvasTouchMove}
-        onTouchEnd={handleCanvasTouchEnd}
-        onTouchCancel={() => engineRef.current?.setTouchSide(null)}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={handleCanvasPointerUp}
+        onLostPointerCapture={handleCanvasLostPointerCapture}
+        onContextMenu={(e) => e.preventDefault()}
         className={`pixel-canvas fixed inset-0 h-full w-full touch-none ${
           hoveringTitleLambo && hud.phase === 'TITLE' && !anyModalOpen
             ? 'cursor-pointer'
@@ -526,7 +636,6 @@ export default function App() {
         onToggleSfxMute={handleToggleSfxMute}
         onTogglePause={handleTogglePause}
         onOpenSettings={handleOpenSettings}
-        onSteerPress={handleSteerPress}
         onToggleFlamethrower={handleToggleFlamethrower}
       />
 
@@ -613,8 +722,8 @@ export default function App() {
           </div>
 
           {/* Single Flat Control-Hint Line */}
-          <p className="font-mono text-[11px] tracking-wide text-white/65 sm:text-xs">
-            A / D or &larr; &rarr; Steer · &darr; Fast Drop · Space Flame · P Pause · N Music · M SFX
+          <p className="text-center font-mono text-[11px] tracking-wide text-white/65 sm:text-xs">
+            A/D, &larr;&rarr;, or Touch/Drag Steer · &darr;/S or Bottom Strip Slam Jump (+20%) · Space Flame · P Pause
           </p>
         </div>
       )}

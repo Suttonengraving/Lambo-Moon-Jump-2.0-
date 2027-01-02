@@ -578,6 +578,18 @@ class ArcadeAudio {
     this.playSoftTone('triangle', 783.99, 1046.5, 0.14, 0.034, 0.035, 2800);
   }
 
+  public playSlamJump(isIce = false): void {
+    // Punchy downward impact thump + crisp ~20% boosted rebound chime
+    this.playSoftTone('sine', 165, 78, 0.085, 0.095, 0, 620);
+    if (isIce) {
+      this.playSoftTone('triangle', 440, 987.77, 0.18, 0.082, 0.015, 2800);
+      this.playSoftTone('sine', 880, 1318.51, 0.16, 0.048, 0.04, 3200);
+    } else {
+      this.playSoftTone('triangle', 277.18, 659.25, 0.17, 0.086, 0.015, 2200);
+      this.playSoftTone('sine', 554.37, 880, 0.15, 0.046, 0.038, 2500);
+    }
+  }
+
   public playBreak(): void {
     this.playSoftTone('triangle', 220, 110, 0.12, 0.065, 0, 900);
     this.playSoftTone('sine', 165, 88, 0.14, 0.048, 0.02, 650);
@@ -853,6 +865,69 @@ class ArcadeAudio {
     // Crisp sizzle + rewarding pop when roasting Mr. Fuzz or another enemy
     this.playFlameBurstNoise(0.22, 0.08, 620, 1450);
     this.playSoftTone('sine', 523.25, 987.77, 0.16, 0.065, 0.03, 2400);
+  }
+
+  public playCoffeeRoll(combo: number): void {
+    // Rich warm 3-note cinnamon swirl chime
+    const boost = Math.min(4, Math.max(0, combo - 1)) * 28;
+    this.playSoftTone('sine', 523.25 + boost, 659.25 + boost, 0.12, 0.075, 0, 2600);
+    this.playSoftTone('triangle', 659.25 + boost, 783.99 + boost, 0.15, 0.07, 0.06, 2800);
+    this.playSoftTone('sine', 783.99 + boost, 1046.5 + boost, 0.22, 0.075, 0.12, 3000);
+  }
+
+  public playFrenchCruller(combo: number): void {
+    // Sparkling luxury 4-note bakery arpeggio (1,500m+ rare pastry!)
+    const boost = Math.min(4, Math.max(0, combo - 1)) * 32;
+    this.playSoftTone('sine', 587.33 + boost, 739.99 + boost, 0.1, 0.075, 0, 2800);
+    this.playSoftTone('sine', 739.99 + boost, 880 + boost, 0.12, 0.075, 0.055, 3000);
+    this.playSoftTone('triangle', 880 + boost, 1174.66 + boost, 0.16, 0.075, 0.11, 3200);
+    this.playSoftTone('sine', 1174.66 + boost, 1479.98 + boost, 0.25, 0.08, 0.17, 3400);
+  }
+
+  public playFallShieldPickup(): void {
+    // Airy upward golden chime for Fall Shield rescue charge
+    this.playSoftTone('sine', 440, 659.25, 0.15, 0.07, 0, 2400);
+    this.playSoftTone('triangle', 659.25, 987.77, 0.2, 0.07, 0.07, 2600);
+  }
+
+  public playAutoShieldReady(): void {
+    // Crisp shimmering dual pulse when the 750m Enemy Shield unlocks or finishes 15s recharge
+    this.playSoftTone('sine', 523.25, 783.99, 0.12, 0.065, 0, 2500);
+    this.playSoftTone('sine', 783.99, 1046.5, 0.18, 0.07, 0.08, 2800);
+  }
+
+  public playHornsPickup(): void {
+    // Bold two-step brassy ram chime
+    this.playSoftTone('triangle', 329.63, 493.88, 0.13, 0.078, 0, 2100);
+    this.playSoftTone('sine', 493.88, 739.99, 0.2, 0.072, 0.075, 2500);
+  }
+
+  public playHornRam(): void {
+    // Punchy upward headbutt impact + triumphant pop
+    this.playSoftTone('sawtooth', 190, 95, 0.1, 0.07, 0, 950);
+    this.playSoftTone('triangle', 392, 880, 0.18, 0.082, 0.03, 2400);
+    this.playSoftTone('sine', 659.25, 1174.66, 0.18, 0.06, 0.07, 2800);
+  }
+
+  public playGoldHelicopter(): void {
+    // Rich golden turbine spin-up fanfare
+    if (this.sfxMuted || !this.ctx) return;
+    for (let i = 0; i < 6; i++) {
+      this.playSoftTone('triangle', 290 + i * 52, 400 + i * 52, 0.09, 0.056, i * 0.075, 2200);
+    }
+    this.playSoftTone('sine', 783.99, 1174.66, 0.26, 0.065, 0.14, 3000);
+  }
+
+  public playGoldHeliSmash(): void {
+    // Crisp golden platform shatter + sparkly donut pop
+    this.playSoftTone('triangle', 340, 160, 0.08, 0.055, 0, 1400);
+    this.playSoftTone('sine', 783.99, 1046.5, 0.12, 0.052, 0.025, 2800);
+  }
+
+  public playGoldHeliDetach(): void {
+    // Playful descending chopper release whoosh
+    this.playSoftTone('sine', 540, 220, 0.24, 0.055, 0, 1600);
+    this.playSoftTone('triangle', 320, 140, 0.2, 0.04, 0.05, 1100);
   }
 
   private playFlameBurstNoise(dur: number, baseVol: number, fStart: number, fEnd: number): void {

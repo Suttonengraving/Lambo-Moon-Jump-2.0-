@@ -177,7 +177,33 @@ export function getDonutChampion(entries: LeaderboardEntry[]): DonutChampion | n
     donuts: champ.donuts,
     score: champ.score,
     isPlayer: champ.isPlayer,
+    createdAt: champ.createdAt,
   };
+}
+
+/**
+ * Returns entries ranked by total donuts earned (descending), breaking ties by score then newest run.
+ */
+export function getAllTimeDonutLeaderboard(entries: LeaderboardEntry[]): LeaderboardEntry[] {
+  return [...entries]
+    .filter((entry) => entry.donuts > 0)
+    .sort((a, b) => {
+      if (b.donuts !== a.donuts) return b.donuts - a.donuts;
+      if (b.score !== a.score) return b.score - a.score;
+      return b.createdAt - a.createdAt;
+    });
+}
+
+export function formatLeaderboardDate(timestamp: number): string {
+  try {
+    return new Date(timestamp).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return '—';
+  }
 }
 
 export function loadLeaderboard(): LeaderboardEntry[] {

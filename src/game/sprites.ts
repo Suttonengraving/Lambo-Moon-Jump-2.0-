@@ -102,6 +102,42 @@ export const SPRITE_GOLD_DONUT: SpriteMatrix = [
   '...GGGG...',
 ];
 
+// Cinnamon Coffee Roll (13x13 -> 26x26 at 2x, slightly larger than donuts!)
+// Warm swirled cinnamon spiral with crisp white icing glaze
+export const SPRITE_COFFEE_ROLL: SpriteMatrix = [
+  '....#####....',
+  '..##GGGGG##..',
+  '.#GGBBBBBGG#.',
+  '.#GBGGGGG#G#.',
+  '#GBG#BBB#GBG#',
+  '#GBGBGGGBGBG#',
+  '#GBGBG#GBGBG#',
+  '#GBGBBBBGGBG#',
+  '#GBGGGGGG#BG#',
+  '.#G#BBBBBBG#.',
+  '.#GGGGGGGGG#.',
+  '..##GGGGG##..',
+  '....#####....',
+];
+
+// French Cruller Donut (13x13 -> 26x26 at 2x, same size as Coffee Roll, unlocked at 1500m+)
+// Scalloped twisted fluted pastry ring with bright glossy glaze highlights
+export const SPRITE_FRENCH_CRULLER: SpriteMatrix = [
+  '...##G#G##...',
+  '..#GG###GG#..',
+  '.#G##GGG##G#.',
+  '#GG#GBBBG#GG#',
+  '#G#GB...BG#G#',
+  '##G#B...B#G##',
+  '#GG#B...B#GG#',
+  '##G#B...B#G##',
+  '#G#GB...BG#G#',
+  '#GG#GBBBG#GG#',
+  '.#G##GGG##G#.',
+  '..#GG###GG#..',
+  '...##G#G##...',
+];
+
 // Coiled Spring (12x7)
 export const SPRITE_SPRING_COILED: SpriteMatrix = [
   '.##########.',
@@ -160,7 +196,7 @@ export const SPRITE_ROCKET: SpriteMatrix = [
   '..........',
 ];
 
-// Wool Bubble Shield Pickup (12x12)
+// Enemy Shield Pickup (12x12) — cyan combat crest (stackable up to 3 total shields)
 export const SPRITE_SHIELD: SpriteMatrix = [
   '...CCCCCC...',
   '.CC######CC.',
@@ -173,6 +209,22 @@ export const SPRITE_SHIELD: SpriteMatrix = [
   '.C#BBBBBB#C.',
   '.CC######CC.',
   '...CCCCCC...',
+  '............',
+];
+
+// Fall Shield Pickup (12x12) — golden winged rescue shield (max 1 held at once)
+export const SPRITE_FALL_SHIELD: SpriteMatrix = [
+  '....GGGG....',
+  '..GG####GG..',
+  '#G#G#GG#G#G#',
+  '##G#G##G#G##',
+  '.#G######G#.',
+  '..G#BBBB#G..',
+  '..G#B##B#G..',
+  '...G#GG#G...',
+  '....G##G....',
+  '.....GG.....',
+  '....G..G....',
   '............',
 ];
 
@@ -221,6 +273,67 @@ export const SPRITE_PROPELLER_HAT_B: SpriteMatrix = [
   '....######....',
   '..##########..',
   '.############.',
+];
+
+// Rare 750m+ Golden Helicopter Pickup (16x11)
+export const SPRITE_GOLD_HELICOPTER: SpriteMatrix = [
+  'GGGGGGGGGGGGGGGG',
+  '.......GG.......',
+  '......G##G......',
+  '....GGGGGGGG....',
+  '..GG###BB###GG..',
+  '.GG#B######B#GG.',
+  'GGGG#BBBBBB#GGGG',
+  '.GGGGGGGGGGGGGG.',
+  '..GG........GG..',
+  '.GGGGGGGGGGGGGG.',
+  '................',
+];
+
+// Spinning Golden Helicopter Rotor Cap worn on Lambo (18x7, 2 frames)
+export const SPRITE_GOLD_HELI_HAT_A: SpriteMatrix = [
+  'GGGGGGGGGGGGGGGGGG',
+  '..##....GG....##..',
+  '........GG........',
+  '.....GGGGGGGG.....',
+  '...GG###BB###GG...',
+  '..GGGGGGGGGGGGGG..',
+  '.GG#GGGGGGGGGG#GG.',
+];
+
+export const SPRITE_GOLD_HELI_HAT_B: SpriteMatrix = [
+  '....GG######GG....',
+  '........GG........',
+  '........GG........',
+  '.....GGGGGGGG.....',
+  '...GG###BB###GG...',
+  '..GGGGGGGGGGGGGG..',
+  '.GG#GGGGGGGGGG#GG.',
+];
+
+// Lambo Horns Pickup & Corner Icon (14x10) — separate upward-ramming shield power-up
+export const SPRITE_HORNS: SpriteMatrix = [
+  '.GG........GG.',
+  'G##G......G##G',
+  '##B#......#B##',
+  '###B#....#B###',
+  '.###B####B###.',
+  '..##########..',
+  '...##BBBB##...',
+  '....######....',
+  '..............',
+  '..............',
+];
+
+// Curved Lambo Horns worn on top of Lambo's head (16x7)
+export const SPRITE_LAMBO_HORNS_WORN: SpriteMatrix = [
+  '.GG..........GG.',
+  'G##G........G##G',
+  '##B#........#B##',
+  '###B#......#B###',
+  '.####B....B####.',
+  '..####....####..',
+  '................',
 ];
 
 // Lunar Time-Slow Hourglass Pickup (10x12)
@@ -413,72 +526,77 @@ export const SPRITE_FLAME_TANK: SpriteMatrix = [
   '........',
 ];
 
-// Mr. Fuzz — Potted Chomping Flower Head (Idle, facing left like sketch) (14x12)
-// Round head with dot eye, toothy mouth, and fluffy scalloped petal mane behind head
+// Mr. Fuzz — Doodle-Faithful Potted Plant Head (Idle, facing left) (15x14)
+// Pointed D-shaped snout, ringed pupil eye, closed toothy smile, upright crest & scalloped back petals
 export const SPRITE_MR_FUZZ_HEAD: SpriteMatrix = [
-  '.......###....',
-  '....#####B#...',
-  '..#######B##..',
-  '.####B###BB##.',
-  '.####B####B##.',
-  '####B#####BB#.',
-  '.#BB######B##.',
-  '..B#B#####BB#.',
-  '..########B##.',
-  '...######B##..',
-  '.....######...',
-  '..............',
+  '........###....',
+  '........#B#....',
+  '........######.',
+  '......###B###B#',
+  '....#####B####.',
+  '...###B##B####.',
+  '..###B#B#B###B#',
+  '.#####B##B####.',
+  '##BBBB###B###B#',
+  '.#B#B####B####.',
+  '..#######B###B#',
+  '...######B####.',
+  '.....#####B##..',
+  '........###....',
 ];
 
-// Mr. Fuzz — Chomping Wide-Jaw Head (Lunge attack frame, facing left) (14x12)
+// Mr. Fuzz — Proximity Bite Head (Wide serrated toothy jaws, facing left) (15x14)
 export const SPRITE_MR_FUZZ_HEAD_CHOMP: SpriteMatrix = [
-  '.......###....',
-  '....#####B#...',
-  '..#######B##..',
-  '.####B###BB##.',
-  '####B#####B##.',
-  '.#R#######BB#.',
-  '..BBR#####B##.',
-  '.#BBR#####BB#.',
-  '..########B##.',
-  '...######B##..',
-  '.....######...',
-  '..............',
+  '........###....',
+  '........#B#....',
+  '........######.',
+  '......###B###B#',
+  '....#####B####.',
+  '...###B##B####.',
+  '..###B#B#B###B#',
+  '.#B###B##B####.',
+  '#.R#B####B###B#',
+  '..BBRR###B####.',
+  '.#B#B####B###B#',
+  '..#######B####.',
+  '....######B##..',
+  '........###....',
 ];
 
-// Mr. Fuzz — Classic Flower Pot sitting flush on platform (14x7)
+// Mr. Fuzz — Crisp Geometric Trapezoid Flower Pot with Wide Rim (16x8)
 export const SPRITE_MR_FUZZ_POT: SpriteMatrix = [
-  '##############',
-  '#BBBBBBBBBBBB#',
-  '.############.',
-  '..##BBBBBB##..',
-  '..##########..',
-  '...########...',
-  '...########...',
-];
-
-// Mr. Fuzz — Complete Field Guide Icon (16x20)
-export const SPRITE_MR_FUZZ_ICON: SpriteMatrix = [
-  '........###.....',
-  '.....#####B#....',
-  '...#######B##...',
-  '..####B###BB##..',
-  '..####B####B##..',
-  '.####R#####BB#..',
-  '..#BBR#####B##..',
-  '...#######BB##..',
-  '....#####B##....',
-  '......####......',
-  '........##..##..',
-  '.......##.##....',
-  '....##..##......',
-  '......###.......',
-  '........##......',
-  '..############..',
+  '################',
+  '#BBBBBBBBBBBBBB#',
+  '################',
   '..#BBBBBBBBBB#..',
+  '..############..',
+  '...#BBBBBBBB#...',
   '...##########...',
   '....########....',
-  '....########....',
+];
+
+// Mr. Fuzz — Complete Field Guide Icon with Horizontal Swaying Tendrils (18x20)
+export const SPRITE_MR_FUZZ_ICON: SpriteMatrix = [
+  '.........##.......',
+  '.........#####....',
+  '.......##B###B#...',
+  '.....####B####....',
+  '....##B##B###B#...',
+  '...##R###B####....',
+  '....BBR##B###B#...',
+  '.....####B####....',
+  '.......###B#......',
+  '.........#..#.....',
+  '..#..#...#........',
+  '######..##........',
+  '....####..........',
+  '........#..#..#...',
+  '........########..',
+  '.........#........',
+  '.....##########...',
+  '.....#BBBBBBBB#...',
+  '......########....',
+  '.......######.....',
 ];
 
 export const PALETTE: Record<string, string> = {

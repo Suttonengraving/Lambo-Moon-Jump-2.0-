@@ -1,8 +1,11 @@
 import React from 'react';
-import { Pause, Play, Volume2, VolumeX, Music, ArrowDown, Settings, Flame } from 'lucide-react';
+import { Pause, Play, Volume2, VolumeX, Music, Settings, Flame } from 'lucide-react';
 import {
   SPRITE_DONUT,
+  SPRITE_FALL_SHIELD,
   SPRITE_FLAMETHROWER,
+  SPRITE_GOLD_HELICOPTER,
+  SPRITE_HORNS,
   SPRITE_MAGNET,
   SPRITE_PROPELLER,
   SPRITE_ROCKET,
@@ -21,14 +24,16 @@ interface GameHudProps {
   onToggleSfxMute: () => void;
   onTogglePause: () => void;
   onOpenSettings: () => void;
-  onSteerPress: (dir: 'left' | 'right' | 'down', active: boolean) => void;
   onToggleFlamethrower: () => void;
 }
 
 const POWERUP_SPRITES: Record<ActivePowerUpStatus['kind'], SpriteMatrix> = {
   shield: SPRITE_SHIELD,
+  fall_shield: SPRITE_FALL_SHIELD,
+  horns: SPRITE_HORNS,
   rocket: SPRITE_ROCKET,
   propeller: SPRITE_PROPELLER,
+  gold_helicopter: SPRITE_GOLD_HELICOPTER,
   magnet: SPRITE_MAGNET,
   slowmo: SPRITE_SLOWMO,
   flamethrower: SPRITE_FLAMETHROWER,
@@ -36,8 +41,11 @@ const POWERUP_SPRITES: Record<ActivePowerUpStatus['kind'], SpriteMatrix> = {
 
 const POWERUP_COLORS: Record<ActivePowerUpStatus['kind'], string> = {
   shield: '#8CE8FF',
+  fall_shield: '#F5D061',
+  horns: '#FFFFFF',
   rocket: '#F5D061',
   propeller: '#F5D061',
+  gold_helicopter: '#F5D061',
   magnet: '#F5D061',
   slowmo: '#8CE8FF',
   flamethrower: '#FF6B6B',
@@ -51,10 +59,14 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleSfxMute,
   onTogglePause,
   onOpenSettings,
-  onSteerPress,
   onToggleFlamethrower,
 }) => {
   const showPlayHud = hud.phase === 'PLAYING' || hud.phase === 'PAUSED';
+  const showShieldHud = hud.totalShields > 0 || hud.autoShieldUnlocked || hud.hasHorns;
+  const autoRechargePct =
+    hud.autoShieldUnlocked && hud.autoShieldCooldown > 0
+      ? Math.max(0, Math.min(1, (15 - hud.autoShieldCooldown) / 15))
+      : 1;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5">
@@ -99,12 +111,76 @@ export const GameHud: React.FC<GameHudProps> = ({
               </span>
             </div>
 
+            {/* Compact Corner Shields (3-Shield Stack + Separate Lambo Horns Slot) */}
+            {showShieldHud && (
+              <div className="mt-1.5 flex flex-col gap-1 font-mono text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  {(hud.totalShields > 0 || hud.autoShieldUnlocked) && (
+                    <span
+                      className="inline-flex items-center gap-1.5"
+                      title={`Shields ${hud.totalShields}/3`}
+                    >
+                      <span className="flex items-center gap-0.5">
+                        {Array.from({ length: hud.enemyShields }).map((_, idx) => (
+                          <span
+                            key={`e-${idx}`}
+                            className="inline-flex h-5 w-5 items-center justify-center border border-[#8CE8FF]/55 bg-[#050608]/90"
+                            aria-label="Enemy shield"
+                          >
+                            <PixelSpriteIcon matrix={SPRITE_SHIELD} size={13} />
+                          </span>
+                        ))}
+                        {hud.hasFallShield && (
+                          <span
+                            className="inline-flex h-5 w-5 items-center justify-center border border-[#F5D061]/65 bg-[#050608]/90"
+                            aria-label="Fall shield"
+                          >
+                            <PixelSpriteIcon matrix={SPRITE_FALL_SHIELD} size={13} />
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-bold tracking-wide text-white/80 tabular-nums">
+                        {hud.totalShields}/3
+                      </span>
+                    </span>
+                  )}
+
+                  {hud.hasHorns && (
+                    <span
+                      className="inline-flex items-center gap-1 border border-white/55 bg-[#050608]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#F5D061]"
+                      title="Lambo Horns ready: ram 1 enemy from below"
+                    >
+                      <PixelSpriteIcon matrix={SPRITE_HORNS} size={13} />
+                      <span>HORNS</span>
+                    </span>
+                  )}
+                </div>
+
+                {hud.autoShieldUnlocked && hud.autoShieldCooldown > 0 && (
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex w-32 items-center justify-between leading-none">
+                      <span className="text-[#8CE8FF]/80">AUTO SHIELD</span>
+                      <span className="text-white/65 tabular-nums">
+                        {hud.autoShieldCooldown.toFixed(1)}s
+                      </span>
+                    </div>
+                    <div className="h-1 w-32 bg-white/15">
+                      <div
+                        className="h-full origin-left bg-[#8CE8FF]"
+                        style={{ transform: `scaleX(${autoRechargePct})` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Active Power-Up Timers */}
             {hud.activePowerUps.length > 0 && (
               <div className="mt-2 flex flex-col gap-1.5">
                 {hud.activePowerUps.map((item) => {
                   const pct =
-                    item.kind === 'shield'
+                    item.kind === 'shield' || item.kind === 'fall_shield'
                       ? 1
                       : Math.max(0, Math.min(1, item.remaining / item.maxDuration));
                   return (
@@ -119,7 +195,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                             {item.label}
                           </span>
                           <span className="text-white/60 tabular-nums">
-                            {item.kind === 'shield' ? 'READY' : `${item.remaining.toFixed(1)}s`}
+                            {item.kind === 'shield' || item.kind === 'fall_shield'
+                              ? 'READY'
+                              : `${item.remaining.toFixed(1)}s`}
                           </span>
                         </div>
                         <div className="h-1 w-24 bg-white/15">
@@ -145,7 +223,10 @@ export const GameHud: React.FC<GameHudProps> = ({
         )}
 
         {/* Top-Right Cluster: Best + Pause + Separate Music & SFX Toggles */}
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+        <div
+          className="pointer-events-auto flex items-center gap-1.5 sm:gap-2"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           {showPlayHud && (
             <div className="mr-1 hidden text-right font-mono text-xs text-white/60 tabular-nums sm:block">
               Best {hud.bestScore.toLocaleString()}
@@ -231,76 +312,29 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       )}
 
-      {/* Active-Play Bottom Controls (Flamethrower Tap Toggle + Mobile Steer Bar) */}
-      {hud.phase === 'PLAYING' && (
-        <div className="flex flex-col items-center gap-2">
-          {/* Flamethrower Tap Toggle (Desktop & Mobile) — visible only while equipped */}
-          {hud.flamethrowerActive && (
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                if (e.pointerType === 'mouse' && e.button !== 0) return;
-                e.preventDefault();
-                e.stopPropagation();
-                onToggleFlamethrower();
-              }}
-              aria-pressed={hud.flamethrowerFiring}
-              aria-label={hud.flamethrowerFiring ? 'Turn flamethrower off' : 'Turn flamethrower on'}
-              className={`pointer-events-auto flex items-center justify-center gap-2 border-2 px-5 py-2 font-mono text-xs font-bold tracking-wider transition-colors whitespace-nowrap ${
-                hud.flamethrowerFiring
-                  ? 'border-[#FF6B6B] bg-[#FF6B6B] text-black'
-                  : 'border-[#F5D061] bg-[#050608]/95 text-[#F5D061] hover:bg-[#F5D061] hover:text-black'
-              }`}
-            >
-              <Flame className="h-4 w-4" />
-              <span>{hud.flamethrowerFiring ? 'FLAME: ON' : 'FLAME: OFF'}</span>
-              <span className="hidden text-[10px] opacity-80 sm:inline">[SPACE]</span>
-            </button>
-          )}
-
-          {/* Mobile / Touch Bottom Steer Controls */}
-          <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2 sm:hidden">
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onSteerPress('left', true);
-              }}
-              onPointerUp={() => onSteerPress('left', false)}
-              onPointerLeave={() => onSteerPress('left', false)}
-              onPointerCancel={() => onSteerPress('left', false)}
-              className="flex h-12 flex-1 items-center justify-center border-2 border-white/80 bg-[#050608] font-mono text-sm font-bold text-white active:bg-white active:text-black"
-            >
-              &larr; LEFT
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onSteerPress('down', true);
-              }}
-              onPointerUp={() => onSteerPress('down', false)}
-              onPointerLeave={() => onSteerPress('down', false)}
-              onPointerCancel={() => onSteerPress('down', false)}
-              className="flex h-12 w-14 items-center justify-center border-2 border-white/60 bg-[#050608] text-white active:bg-white active:text-black"
-              aria-label="Fast drop"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.preventDefault();
-                onSteerPress('right', true);
-              }}
-              onPointerUp={() => onSteerPress('right', false)}
-              onPointerLeave={() => onSteerPress('right', false)}
-              onPointerCancel={() => onSteerPress('right', false)}
-              className="flex h-12 flex-1 items-center justify-center border-2 border-white/80 bg-[#050608] font-mono text-sm font-bold text-white active:bg-white active:text-black"
-            >
-              RIGHT &rarr;
-            </button>
-          </div>
+      {/* Active-Play Flamethrower Tap Toggle — sits cleanly ABOVE the slim bottom slam strip */}
+      {hud.phase === 'PLAYING' && hud.flamethrowerActive && (
+        <div className="mb-[10dvh] flex flex-col items-center">
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleFlamethrower();
+            }}
+            aria-pressed={hud.flamethrowerFiring}
+            aria-label={hud.flamethrowerFiring ? 'Turn flamethrower off' : 'Turn flamethrower on'}
+            className={`pointer-events-auto flex items-center justify-center gap-2 border-2 px-5 py-2 font-mono text-xs font-bold tracking-wider transition-colors whitespace-nowrap ${
+              hud.flamethrowerFiring
+                ? 'border-[#FF6B6B] bg-[#FF6B6B] text-black'
+                : 'border-[#F5D061] bg-[#050608]/95 text-[#F5D061] hover:bg-[#F5D061] hover:text-black'
+            }`}
+          >
+            <Flame className="h-4 w-4" />
+            <span>{hud.flamethrowerFiring ? 'FLAME: ON' : 'FLAME: OFF'}</span>
+            <span className="hidden text-[10px] opacity-80 sm:inline">[SPACE]</span>
+          </button>
         </div>
       )}
     </div>

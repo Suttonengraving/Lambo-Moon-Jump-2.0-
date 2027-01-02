@@ -2,8 +2,13 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import {
   SPRITE_BAT_A,
+  SPRITE_COFFEE_ROLL,
+  SPRITE_FALL_SHIELD,
   SPRITE_FLAMETHROWER,
+  SPRITE_FRENCH_CRULLER,
   SPRITE_GOLD_DONUT,
+  SPRITE_GOLD_HELICOPTER,
+  SPRITE_HORNS,
   SPRITE_MAGNET,
   SPRITE_METEOR,
   SPRITE_MINE,
@@ -33,11 +38,25 @@ interface GuideItem {
 
 const POWERUPS: GuideItem[] = [
   {
-    name: 'Wool Bubble Shield',
-    subtitle: 'Absorbs 1 hit or bottom fall',
+    name: 'Enemy Shield',
+    subtitle: 'Auto at 750m (15s recharge) · Stack up to 3 total',
     description:
-      'Wraps Lambo in a lunar bubble that shatters any obstacle on contact or saves you with a mega-bounce if you slip off screen.',
+      'Cyan lunar bubble that shatters an enemy or hazard on contact. After 3 seconds the close-up bubble tucks cleanly into small shield icons in the corner HUD. Reaching 750m unlocks an automatic Enemy Shield that recharges every 15 seconds.',
     sprite: SPRITE_SHIELD,
+  },
+  {
+    name: 'Fall Shield',
+    subtitle: 'Max 1 held · Rescues bottom fall',
+    description:
+      'Gold rescue bubble that catches Lambo with a mega-bounce if you slip off the bottom of the screen. Strictly saves from falls, tucks into the corner shield icons after 3 seconds, and only one can be held at once.',
+    sprite: SPRITE_FALL_SHIELD,
+  },
+  {
+    name: 'Lambo Horns',
+    subtitle: 'Separate slot · Headbutt 1 enemy from below',
+    description:
+      'Secondary shield-type power-up kept in its own slot apart from your 3 shields. Stays equipped on Lambo until you headbutt an enemy or hazard from below — shattering even unstompable threats like Mines and Meteors without spending your shields!',
+    sprite: SPRITE_HORNS,
   },
   {
     name: 'Rocket Jetpack',
@@ -52,6 +71,13 @@ const POWERUPS: GuideItem[] = [
     description:
       'Straps a spinning propeller onto Lambo for smooth, steerable climb speed while knocking away obstacles.',
     sprite: SPRITE_PROPELLER,
+  },
+  {
+    name: 'Golden Helicopter',
+    subtitle: '750m+ · 2x rarer · 1.5x flight · Shatters ledges',
+    description:
+      'Ultra-rare gold chopper that lasts 1.5x longer than the Propeller, smashing straight through platforms on the way up to drop bonus donuts — then detaches early before peak so your upper landing ledges stay intact!',
+    sprite: SPRITE_GOLD_HELICOPTER,
   },
   {
     name: 'Donut Magnet',
@@ -83,10 +109,24 @@ const POWERUPS: GuideItem[] = [
   },
   {
     name: 'Golden Star Donut',
-    subtitle: '2x donuts · +120 base pts',
+    subtitle: '+2 donuts · +120 base pts',
     description:
       'Rare gold donuts count double toward your tally and multiply with your active combo streak up to 5x.',
     sprite: SPRITE_GOLD_DONUT,
+  },
+  {
+    name: 'Cinnamon Coffee Roll',
+    subtitle: '280m+ · Single spawn · +3 donuts · +180 base pts',
+    description:
+      'Larger warm-glazed bakery swirl that appears strictly one at a time, outscoring Golden Donuts and adding 3 donuts to your Donut Leaderboard tally.',
+    sprite: SPRITE_COFFEE_ROLL,
+  },
+  {
+    name: 'French Cruller',
+    subtitle: '1,500m+ · Rare bakery · +5 donuts · +260 base pts',
+    description:
+      'Deluxe twisted pastry matching the Coffee Roll’s larger size. Unlocks above 1,500m for the highest pastry score and +5 donuts per grab.',
+    sprite: SPRITE_FRENCH_CRULLER,
   },
 ];
 
@@ -100,9 +140,9 @@ const OBSTACLES: GuideItem[] = [
   },
   {
     name: 'Mr. Fuzz',
-    subtitle: '240m+ · Potted chomper · Stompable (+125)',
+    subtitle: '240m+ · Swaying tendrils · Stompable (+125)',
     description:
-      'Sits potted on solid platforms and periodically stretches his curly leafy stem tall to chomp. Watch for his warning shiver, stomp him from above, or toast him with the Flamethrower.',
+      'Potted leafy chomper with two horizontal swaying vine tendrils that hurt on contact. He only bites when you drift close — dodge his tendrils, jump right on his head to knock him out, or roast him with the Flamethrower.',
     sprite: SPRITE_MR_FUZZ_ICON,
   },
   {
@@ -256,7 +296,7 @@ export const FieldGuideModal: React.FC<FieldGuideModalProps> = ({ onClose }) => 
         <div className="flex items-center gap-1 border-b border-white/15 px-5 py-3">
           {(
             [
-              ['powerups', 'Power-Ups (8)'],
+              ['powerups', 'Power-Ups (13)'],
               ['obstacles', 'Obstacles (7)'],
               ['platforms', 'Platforms (5)'],
             ] as const
@@ -302,7 +342,7 @@ export const FieldGuideModal: React.FC<FieldGuideModalProps> = ({ onClose }) => 
 
         <div className="flex items-center justify-between border-t border-white/20 px-5 py-3.5">
           <span className="font-mono text-[11px] text-white/55">
-            Tip: Hold ↓ / S to fast-drop onto springs or enemies
+            Tip: Hold ↓ / S or the bottom strip to dive straight down — slam-bouncing a ledge jumps 20% higher!
           </span>
           <button
             type="button"

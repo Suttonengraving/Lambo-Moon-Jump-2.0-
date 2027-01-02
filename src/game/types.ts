@@ -13,10 +13,15 @@ export type PlatformItemKind =
   | 'trampoline'
   | 'rocket'
   | 'shield'
+  | 'fall_shield'
   | 'magnet'
   | 'propeller'
+  | 'gold_helicopter'
+  | 'horns'
   | 'slowmo'
   | 'flamethrower';
+
+export type PastryKind = 'donut' | 'golden' | 'coffee_roll' | 'french_cruller';
 
 export type ObstacleKind =
   | 'bat'
@@ -44,9 +49,18 @@ export const ALTITUDE_ZONES: AltitudeZone[] = [
 ];
 
 export interface ActivePowerUpStatus {
-  kind: 'rocket' | 'propeller' | 'shield' | 'magnet' | 'slowmo' | 'flamethrower';
+  kind:
+    | 'rocket'
+    | 'propeller'
+    | 'gold_helicopter'
+    | 'horns'
+    | 'shield'
+    | 'fall_shield'
+    | 'magnet'
+    | 'slowmo'
+    | 'flamethrower';
   label: string;
-  remaining: number; // seconds, or 1 for shield charge
+  remaining: number; // seconds, or charge count for shields
   maxDuration: number;
 }
 
@@ -75,6 +89,13 @@ export interface HudSnapshot {
   fullMoonReached: boolean;
   flamethrowerActive: boolean;
   flamethrowerFiring: boolean;
+  enemyShields: number;
+  hasFallShield: boolean;
+  totalShields: number;
+  hasHorns: boolean;
+  shieldVisualActive: boolean;
+  autoShieldUnlocked: boolean;
+  autoShieldCooldown: number; // 0 when ready, else seconds left out of 15
   activePowerUps: ActivePowerUpStatus[];
   bannerText: string | null;
   runSummary: RunSummary | null;
@@ -88,6 +109,7 @@ export interface DonutChampion {
   donuts: number;
   score: number;
   isPlayer: boolean;
+  createdAt: number;
 }
 
 export interface LeaderboardEntry {
