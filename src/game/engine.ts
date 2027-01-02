@@ -749,7 +749,16 @@ export class LamboGameEngine {
   ): void {
     if (!this.controls.hasActivePointer(pointerId)) return;
     const rect = this.canvas.getBoundingClientRect();
-    this.controls.setPointerMove(pointerId, clientX, clientY, rect, isPrimaryButtonHeld);
+    const newlyTriggeredSlam = this.controls.setPointerMove(
+      pointerId,
+      clientX,
+      clientY,
+      rect,
+      isPrimaryButtonHeld
+    );
+    if (newlyTriggeredSlam) {
+      this.triggerSlamHaptic(12);
+    }
   }
 
   public handlePointerUp(pointerId: number): void {
@@ -1661,11 +1670,12 @@ export class LamboGameEngine {
     if (this.lambo.x + LAMBO_W < 0) this.lambo.x = SHAFT_W;
     else if (this.lambo.x > SHAFT_W) this.lambo.x = -LAMBO_W;
 
-    // Vertical physics: Rocket vs Golden Helicopter vs Propeller vs Gravity + Hold-SLAM Boost Dive
+    // Vertical physics: Rocket vs Golden Helicopter vs Propeller vs Gravity + Hold/Swipe Boost Slam
     if (this.lambo.rocketTimer > 0) {
       this.lambo.isFastDropping = false;
       this.lambo.fastDropGraceTimer = 0;
       this.lambo.regularSlamStreak = 0;
+      this.controls.clearLatchedSlam();
       this.lambo.rocketTimer = Math.max(0, this.lambo.rocketTimer - dt);
       if (this.lambo.rocketTimer > 0.3) {
         this.lambo.vy = ROCKET_VEL;
@@ -1678,6 +1688,7 @@ export class LamboGameEngine {
       this.lambo.isFastDropping = false;
       this.lambo.fastDropGraceTimer = 0;
       this.lambo.regularSlamStreak = 0;
+      this.controls.clearLatchedSlam();
       this.lambo.goldHeliTimer = Math.max(0, this.lambo.goldHeliTimer - dt);
       if (this.lambo.goldHeliTimer > GOLD_HELI_COAST_OFF) {
         this.lambo.vy = GOLD_HELI_VEL;
@@ -1737,6 +1748,7 @@ export class LamboGameEngine {
       this.lambo.isFastDropping = false;
       this.lambo.fastDropGraceTimer = 0;
       this.lambo.regularSlamStreak = 0;
+      this.controls.clearLatchedSlam();
       this.lambo.propellerTimer = Math.max(0, this.lambo.propellerTimer - dt);
       if (this.lambo.propellerTimer > 0.35) {
         this.lambo.vy = PROPELLER_VEL;
@@ -1789,11 +1801,13 @@ export class LamboGameEngine {
       if (p.broken) continue;
 
       // Touch-collectible power-ups perched on platforms
+      // Rocket overrides Propeller (never the other way around — fly right past Propellers while rocketing!)
       if (
         p.item &&
         !p.item.collected &&
         p.item.kind !== 'spring' &&
-        p.item.kind !== 'trampoline'
+        p.item.kind !== 'trampoline' &&
+        !(p.item.kind === 'propeller' && this.lambo.rocketTimer > 0)
       ) {
         const ix = p.x + p.item.offsetX;
         const iy = p.y - 28;
@@ -1877,6 +1891,7 @@ export class LamboGameEngine {
             this.lambo.isFastDropping = false;
             this.lambo.fastDropGraceTimer = 0;
             this.lambo.regularSlamStreak = 0;
+            this.controls.clearLatchedSlam();
             this.lambo.slamAscentGuardTimer = SLAM_ASCENT_GUARD;
             this.lambo.squishTimer =
               isPogoMaxSlam || isMaxBoostSlam
@@ -1956,6 +1971,7 @@ export class LamboGameEngine {
             this.lambo.isFastDropping = false;
             this.lambo.fastDropGraceTimer = 0;
             this.lambo.regularSlamStreak = 0;
+            this.controls.clearLatchedSlam();
             this.lambo.slamAscentGuardTimer = SLAM_ASCENT_GUARD;
             this.lambo.spinTimer = 0.65;
             this.lambo.stretchTimer = 0.2;
@@ -2008,6 +2024,7 @@ export class LamboGameEngine {
           this.lambo.y = p.y - LAMBO_H;
           this.lambo.isFastDropping = false;
           this.lambo.fastDropGraceTimer = 0;
+          this.controls.clearLatchedSlam();
           this.lambo.slamAscentGuardTimer = isSlamBounce ? SLAM_ASCENT_GUARD : 0.08;
           this.lambo.squishTimer =
             isSecondSlam || (hasPogo && isSlamBounce)
@@ -2539,6 +2556,7 @@ export class LamboGameEngine {
           this.lambo.isFastDropping = false;
           this.lambo.fastDropGraceTimer = 0;
           this.lambo.regularSlamStreak = 0;
+          this.controls.clearLatchedSlam();
           this.lambo.slamAscentGuardTimer = isSlamStomp ? SLAM_ASCENT_GUARD : 0.08;
           this.lambo.squishTimer = isSlamStomp || hasPogo ? 0.17 : 0.14;
           this.lambo.stretchTimer = isSlamStomp || hasPogo ? 0.24 : 0.18;
@@ -2669,6 +2687,7 @@ export class LamboGameEngine {
           this.lambo.isFastDropping = false;
           this.lambo.fastDropGraceTimer = 0;
           this.lambo.regularSlamStreak = 0;
+          this.controls.clearLatchedSlam();
           this.lambo.slamAscentGuardTimer = isSlamStomp ? SLAM_ASCENT_GUARD : 0.08;
           this.lambo.squishTimer = isSlamStomp || hasPogo ? 0.17 : 0.14;
           this.lambo.stretchTimer = isSlamStomp || hasPogo ? 0.24 : 0.18;
@@ -2943,8 +2962,9 @@ export class LamboGameEngine {
       this.spawnRocketDonutTrail(this.lambo.x + LAMBO_W / 2, this.lambo.y - 60);
       this.addFloatingText(x, y, 'ROCKET BOOST!', '#F5D061');
     } else if (kind === 'propeller') {
+      // Rocket always takes priority over Propeller — never cancel an active Rocket!
+      if (this.lambo.rocketTimer > 0) return;
       this.lambo.propellerTimer = PROPELLER_DURATION;
-      this.lambo.rocketTimer = 0;
       this.lambo.goldHeliTimer = 0;
       this.lambo.goldHeliDetached = false;
       this.lambo.vy = PROPELLER_VEL;
@@ -3327,10 +3347,10 @@ export class LamboGameEngine {
     ctx.lineWidth = 1;
     ctx.strokeRect(btn.x + 0.5, btn.y + 0.5, btn.w - 1, btn.h - 1);
 
-    // Vertically stacked S L A M letters centered inside the button
+    // Vertically stacked S L A M letters centered cleanly inside the compact shorter button
     const letters = ['S', 'L', 'A', 'M'];
-    const fontSize = Math.max(10, Math.min(12, Math.floor(btn.h / 7.8)));
-    const stepY = Math.min(20, (btn.h - 18) / letters.length);
+    const fontSize = Math.max(9, Math.min(11, Math.floor(btn.h / 6.2)));
+    const stepY = Math.min(16, Math.max(10, (btn.h - 14) / letters.length));
     const totalTextH = stepY * (letters.length - 1);
     const startY = btn.y + btn.h / 2 - totalTextH / 2;
     const centerX = btn.x + btn.w / 2;
