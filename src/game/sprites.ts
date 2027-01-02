@@ -370,6 +370,117 @@ export const SPRITE_VORTEX: SpriteMatrix = [
   '.....######.....',
 ];
 
+// Rare Flamethrower Pack Pickup (14x14) — backpack canister + curved hose + flame nozzle
+export const SPRITE_FLAMETHROWER: SpriteMatrix = [
+  '....RRRR......',
+  '...RGGGR......',
+  '....RGR..####.',
+  '.....R..#BBBB#',
+  '..#####.#B##B#',
+  '.##GG###B#GG#B',
+  '..#####.#B##B#',
+  '....#...#BRRB#',
+  '....#...#B##B#',
+  '....#...#BBBB#',
+  '....##..#####.',
+  '.....######...',
+  '..............',
+  '..............',
+];
+
+// Protective Goggles worn by Lambo during Flamethrower (12x5)
+export const SPRITE_FLAME_GOGGLES: SpriteMatrix = [
+  '..BBBBBBBB..',
+  'BB#CC##CC#BB',
+  'BB#CC##CC#BB',
+  '..BBBBBBBB..',
+  '............',
+];
+
+// Pressurized Backpack Fuel Tank strapped on Lambo's back (8x12)
+export const SPRITE_FLAME_TANK: SpriteMatrix = [
+  '..####..',
+  '.#BBBB#.',
+  '.#B##B#.',
+  '.#BGG#B.',
+  '.#B##B#.',
+  '.#BRRB#.',
+  '.#B##B#.',
+  '.#BGG#B.',
+  '.#B##B#.',
+  '.#BBBB#.',
+  '..####..',
+  '........',
+];
+
+// Mr. Fuzz — Potted Chomping Flower Head (Idle, facing left like sketch) (14x12)
+// Round head with dot eye, toothy mouth, and fluffy scalloped petal mane behind head
+export const SPRITE_MR_FUZZ_HEAD: SpriteMatrix = [
+  '.......###....',
+  '....#####B#...',
+  '..#######B##..',
+  '.####B###BB##.',
+  '.####B####B##.',
+  '####B#####BB#.',
+  '.#BB######B##.',
+  '..B#B#####BB#.',
+  '..########B##.',
+  '...######B##..',
+  '.....######...',
+  '..............',
+];
+
+// Mr. Fuzz — Chomping Wide-Jaw Head (Lunge attack frame, facing left) (14x12)
+export const SPRITE_MR_FUZZ_HEAD_CHOMP: SpriteMatrix = [
+  '.......###....',
+  '....#####B#...',
+  '..#######B##..',
+  '.####B###BB##.',
+  '####B#####B##.',
+  '.#R#######BB#.',
+  '..BBR#####B##.',
+  '.#BBR#####BB#.',
+  '..########B##.',
+  '...######B##..',
+  '.....######...',
+  '..............',
+];
+
+// Mr. Fuzz — Classic Flower Pot sitting flush on platform (14x7)
+export const SPRITE_MR_FUZZ_POT: SpriteMatrix = [
+  '##############',
+  '#BBBBBBBBBBBB#',
+  '.############.',
+  '..##BBBBBB##..',
+  '..##########..',
+  '...########...',
+  '...########...',
+];
+
+// Mr. Fuzz — Complete Field Guide Icon (16x20)
+export const SPRITE_MR_FUZZ_ICON: SpriteMatrix = [
+  '........###.....',
+  '.....#####B#....',
+  '...#######B##...',
+  '..####B###BB##..',
+  '..####B####B##..',
+  '.####R#####BB#..',
+  '..#BBR#####B##..',
+  '...#######BB##..',
+  '....#####B##....',
+  '......####......',
+  '........##..##..',
+  '.......##.##....',
+  '....##..##......',
+  '......###.......',
+  '........##......',
+  '..############..',
+  '..#BBBBBBBBBB#..',
+  '...##########...',
+  '....########....',
+  '....########....',
+];
+
 export const PALETTE: Record<string, string> = {
   '#': '#FFFFFF',
   B: '#000000',

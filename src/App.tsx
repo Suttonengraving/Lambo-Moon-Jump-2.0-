@@ -59,6 +59,8 @@ const INITIAL_HUD: HudSnapshot = {
   zoneId: 'starry_night',
   fullMoonReached: false,
   activePowerUps: [],
+  flamethrowerActive: false,
+  flamethrowerFiring: false,
   bannerText: null,
   runSummary: null,
 };
@@ -275,6 +277,11 @@ export default function App() {
     engineRef.current?.setHeldInput(dir, active);
   }, []);
 
+  const handleToggleFlamethrower = useCallback(() => {
+    arcadeAudio.unlock();
+    engineRef.current?.toggleFlamethrower();
+  }, []);
+
   const handleCommitCallsign = useCallback((nextName: string) => {
     const saved = saveCallsign(nextName);
     setCallsign(saved);
@@ -392,6 +399,10 @@ export default function App() {
         } else if (phase === 'PAUSED') {
           e.preventDefault();
           engine.togglePause();
+        } else if (phase === 'PLAYING' && e.key === ' ') {
+          if (engine.toggleFlamethrower()) {
+            e.preventDefault();
+          }
         }
       }
     };
@@ -516,6 +527,7 @@ export default function App() {
         onTogglePause={handleTogglePause}
         onOpenSettings={handleOpenSettings}
         onSteerPress={handleSteerPress}
+        onToggleFlamethrower={handleToggleFlamethrower}
       />
 
       {/* TITLE SCREEN OVERLAY — Title lockup sits cleanly ABOVE the upper-right smiling sliver moon */}
@@ -602,7 +614,7 @@ export default function App() {
 
           {/* Single Flat Control-Hint Line */}
           <p className="font-mono text-[11px] tracking-wide text-white/65 sm:text-xs">
-            A / D or &larr; &rarr; Steer · &darr; Fast Drop · P Pause · N Music · M SFX
+            A / D or &larr; &rarr; Steer · &darr; Fast Drop · Space Flame · P Pause · N Music · M SFX
           </p>
         </div>
       )}

@@ -15,7 +15,8 @@ export type PlatformItemKind =
   | 'shield'
   | 'magnet'
   | 'propeller'
-  | 'slowmo';
+  | 'slowmo'
+  | 'flamethrower';
 
 export type ObstacleKind =
   | 'bat'
@@ -23,7 +24,8 @@ export type ObstacleKind =
   | 'ufo'
   | 'meteor'
   | 'vortex'
-  | 'mine';
+  | 'mine'
+  | 'mr_fuzz';
 
 export type AltitudeZoneId = 'starry_night' | 'upper_atmo' | 'full_moon' | 'deep_cosmos';
 
@@ -42,7 +44,7 @@ export const ALTITUDE_ZONES: AltitudeZone[] = [
 ];
 
 export interface ActivePowerUpStatus {
-  kind: 'rocket' | 'propeller' | 'shield' | 'magnet' | 'slowmo';
+  kind: 'rocket' | 'propeller' | 'shield' | 'magnet' | 'slowmo' | 'flamethrower';
   label: string;
   remaining: number; // seconds, or 1 for shield charge
   maxDuration: number;
@@ -71,6 +73,8 @@ export interface HudSnapshot {
   zoneName: string;
   zoneId: AltitudeZoneId;
   fullMoonReached: boolean;
+  flamethrowerActive: boolean;
+  flamethrowerFiring: boolean;
   activePowerUps: ActivePowerUpStatus[];
   bannerText: string | null;
   runSummary: RunSummary | null;

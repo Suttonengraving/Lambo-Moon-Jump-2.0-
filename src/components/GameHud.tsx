@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pause, Play, Volume2, VolumeX, Music, ArrowDown, Settings } from 'lucide-react';
+import { Pause, Play, Volume2, VolumeX, Music, ArrowDown, Settings, Flame } from 'lucide-react';
 import {
   SPRITE_DONUT,
+  SPRITE_FLAMETHROWER,
   SPRITE_MAGNET,
   SPRITE_PROPELLER,
   SPRITE_ROCKET,
@@ -21,6 +22,7 @@ interface GameHudProps {
   onTogglePause: () => void;
   onOpenSettings: () => void;
   onSteerPress: (dir: 'left' | 'right' | 'down', active: boolean) => void;
+  onToggleFlamethrower: () => void;
 }
 
 const POWERUP_SPRITES: Record<ActivePowerUpStatus['kind'], SpriteMatrix> = {
@@ -29,6 +31,7 @@ const POWERUP_SPRITES: Record<ActivePowerUpStatus['kind'], SpriteMatrix> = {
   propeller: SPRITE_PROPELLER,
   magnet: SPRITE_MAGNET,
   slowmo: SPRITE_SLOWMO,
+  flamethrower: SPRITE_FLAMETHROWER,
 };
 
 const POWERUP_COLORS: Record<ActivePowerUpStatus['kind'], string> = {
@@ -37,6 +40,7 @@ const POWERUP_COLORS: Record<ActivePowerUpStatus['kind'], string> = {
   propeller: '#F5D061',
   magnet: '#F5D061',
   slowmo: '#8CE8FF',
+  flamethrower: '#FF6B6B',
 };
 
 export const GameHud: React.FC<GameHudProps> = ({
@@ -48,6 +52,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTogglePause,
   onOpenSettings,
   onSteerPress,
+  onToggleFlamethrower,
 }) => {
   const showPlayHud = hud.phase === 'PLAYING' || hud.phase === 'PAUSED';
 
@@ -226,49 +231,76 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       )}
 
-      {/* Mobile / Touch Bottom Steer Controls */}
+      {/* Active-Play Bottom Controls (Flamethrower Tap Toggle + Mobile Steer Bar) */}
       {hud.phase === 'PLAYING' && (
-        <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2 sm:hidden">
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onSteerPress('left', true);
-            }}
-            onPointerUp={() => onSteerPress('left', false)}
-            onPointerLeave={() => onSteerPress('left', false)}
-            onPointerCancel={() => onSteerPress('left', false)}
-            className="flex h-12 flex-1 items-center justify-center border-2 border-white/80 bg-[#050608] font-mono text-sm font-bold text-white active:bg-white active:text-black"
-          >
-            &larr; LEFT
-          </button>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onSteerPress('down', true);
-            }}
-            onPointerUp={() => onSteerPress('down', false)}
-            onPointerLeave={() => onSteerPress('down', false)}
-            onPointerCancel={() => onSteerPress('down', false)}
-            className="flex h-12 w-14 items-center justify-center border-2 border-white/60 bg-[#050608] text-white active:bg-white active:text-black"
-            aria-label="Fast drop"
-          >
-            <ArrowDown className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onSteerPress('right', true);
-            }}
-            onPointerUp={() => onSteerPress('right', false)}
-            onPointerLeave={() => onSteerPress('right', false)}
-            onPointerCancel={() => onSteerPress('right', false)}
-            className="flex h-12 flex-1 items-center justify-center border-2 border-white/80 bg-[#050608] font-mono text-sm font-bold text-white active:bg-white active:text-black"
-          >
-            RIGHT &rarr;
-          </button>
+        <div className="flex flex-col items-center gap-2">
+          {/* Flamethrower Tap Toggle (Desktop & Mobile) — visible only while equipped */}
+          {hud.flamethrowerActive && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleFlamethrower();
+              }}
+              aria-pressed={hud.flamethrowerFiring}
+              aria-label={hud.flamethrowerFiring ? 'Turn flamethrower off' : 'Turn flamethrower on'}
+              className={`pointer-events-auto flex items-center justify-center gap-2 border-2 px-5 py-2 font-mono text-xs font-bold tracking-wider transition-colors whitespace-nowrap ${
+                hud.flamethrowerFiring
+                  ? 'border-[#FF6B6B] bg-[#FF6B6B] text-black'
+                  : 'border-[#F5D061] bg-[#050608]/95 text-[#F5D061] hover:bg-[#F5D061] hover:text-black'
+              }`}
+            >
+              <Flame className="h-4 w-4" />
+              <span>{hud.flamethrowerFiring ? 'FLAME: ON' : 'FLAME: OFF'}</span>
+              <span className="hidden text-[10px] opacity-80 sm:inline">[SPACE]</span>
+            </button>
+          )}
+
+          {/* Mobile / Touch Bottom Steer Controls */}
+          <div className="pointer-events-auto mx-auto flex w-full max-w-md items-center gap-2 sm:hidden">
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onSteerPress('left', true);
+              }}
+              onPointerUp={() => onSteerPress('left', false)}
+              onPointerLeave={() => onSteerPress('left', false)}
+              onPointerCancel={() => onSteerPress('left', false)}
+              className="flex h-12 flex-1 items-center justify-center border-2 border-white/80 bg-[#050608] font-mono text-sm font-bold text-white active:bg-white active:text-black"
+            >
+              &larr; LEFT
+            </button>
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onSteerPress('down', true);
+              }}
+              onPointerUp={() => onSteerPress('down', false)}
+              onPointerLeave={() => onSteerPress('down', false)}
+              onPointerCancel={() => onSteerPress('down', false)}
+              className="flex h-12 w-14 items-center justify-center border-2 border-white/60 bg-[#050608] text-white active:bg-white active:text-black"
+              aria-label="Fast drop"
+            >
+              <ArrowDown className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onSteerPress('right', true);
+              }}
+              onPointerUp={() => onSteerPress('right', false)}
+              onPointerLeave={() => onSteerPress('right', false)}
+              onPointerCancel={() => onSteerPress('right', false)}
+              className="flex h-12 flex-1 items-center justify-center border-2 border-white/80 bg-[#050608] font-mono text-sm font-bold text-white active:bg-white active:text-black"
+            >
+              RIGHT &rarr;
+            </button>
+          </div>
         </div>
       )}
     </div>

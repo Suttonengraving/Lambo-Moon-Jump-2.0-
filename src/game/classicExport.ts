@@ -3,8 +3,8 @@
  * ("LAMBO.png") embedded directly as a base64 PNG favicon and app icon.
  */
 
-export const CLASSIC_HTML_URL = '/assets/aistudio/LAMBO_283c1384.html';
-const LAMBO_ICON_URL = '/assets/aistudio/lambo-normal_41f68b85.png';
+export const CLASSIC_HTML_URL = './assets/aistudio/LAMBO_283c1384.html';
+const LAMBO_ICON_URL = './assets/aistudio/lambo-normal_41f68b85.png';
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);

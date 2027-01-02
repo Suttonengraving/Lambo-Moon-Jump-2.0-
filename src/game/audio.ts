@@ -14,8 +14,8 @@ import { GameSettings } from './types';
 const SFX_MUTE_KEY = 'lambo_moon_jump_sfx_muted_v2';
 const MUSIC_MUTE_KEY = 'lambo_moon_jump_music_muted_v2';
 
-const INTRO_TRACK_URL = '/assets/aistudio/intro_e6aa5aba.mp3';
-const LEVEL_TRACK_URL = '/assets/aistudio/level_091be39d.mp3';
+const INTRO_TRACK_URL = './assets/aistudio/intro_e6aa5aba.mp3';
+const LEVEL_TRACK_URL = './assets/aistudio/level_091be39d.mp3';
 
 type ActiveTrack = 'none' | 'intro' | 'level';
 
@@ -820,6 +820,71 @@ class ArcadeAudio {
       vib.start(now);
       osc.stop(now + dur + 0.02);
       vib.stop(now + dur + 0.02);
+    } catch {
+      // Ignore
+    }
+  }
+
+  public playFuzzChomp(): void {
+    // Crisp playful botanical snap/chomp
+    this.playSoftTone('triangle', 320, 120, 0.09, 0.075, 0, 1200);
+    this.playSoftTone('square', 180, 95, 0.06, 0.032, 0.04, 800);
+  }
+
+  public playFlamethrowerPickup(): void {
+    // Warm rising power-up fanfare + pilot flame whoosh
+    this.playSoftTone('triangle', 392, 587.33, 0.14, 0.075, 0, 2000);
+    this.playSoftTone('sine', 587.33, 880, 0.22, 0.075, 0.08, 2400);
+    this.playFlameBurstNoise(0.24, 0.075, 420, 980);
+  }
+
+  public playFlameToggle(firing: boolean): void {
+    if (firing) {
+      // Quick pilot-light ignition puff
+      this.playSoftTone('triangle', 220, 440, 0.07, 0.05, 0, 1600);
+      this.playFlameBurstNoise(0.16, 0.065, 360, 860);
+    } else {
+      // Soft valve shutoff click
+      this.playSoftTone('sine', 340, 170, 0.08, 0.042, 0, 1100);
+    }
+  }
+
+  public playFlameRoast(): void {
+    // Crisp sizzle + rewarding pop when roasting Mr. Fuzz or another enemy
+    this.playFlameBurstNoise(0.22, 0.08, 620, 1450);
+    this.playSoftTone('sine', 523.25, 987.77, 0.16, 0.065, 0.03, 2400);
+  }
+
+  private playFlameBurstNoise(dur: number, baseVol: number, fStart: number, fEnd: number): void {
+    const vol = this.scaledSfx(baseVol);
+    if (this.sfxMuted || !this.ctx || vol <= 0.001) return;
+    try {
+      const now = this.ctx.currentTime;
+      const bufSize = Math.floor(this.ctx.sampleRate * dur);
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 0.9);
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(fStart, now);
+      filter.frequency.exponentialRampToValueAtTime(fEnd, now + dur * 0.85);
+      filter.Q.value = 1.3;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.004, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start(now);
+      noise.stop(now + dur + 0.01);
     } catch {
       // Ignore
     }

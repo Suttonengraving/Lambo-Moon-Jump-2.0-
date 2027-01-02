@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import {
   SPRITE_BAT_A,
+  SPRITE_FLAMETHROWER,
   SPRITE_GOLD_DONUT,
   SPRITE_MAGNET,
   SPRITE_METEOR,
   SPRITE_MINE,
+  SPRITE_MR_FUZZ_ICON,
   SPRITE_PROPELLER,
   SPRITE_ROCKET,
   SPRITE_SHIELD,
@@ -73,6 +75,13 @@ const POWERUPS: GuideItem[] = [
     sprite: SPRITE_TRAMPOLINE,
   },
   {
+    name: 'Flamethrower Pack',
+    subtitle: 'Rare · 7.5s immunity · Space / Tap',
+    description:
+      'Equips Lambo with goggles, a fuel tank, and hose. Grants full obstacle immunity and shoots flame whichever way he faces — tap Space or the screen button to toggle ON/OFF and roast Mr. Fuzz.',
+    sprite: SPRITE_FLAMETHROWER,
+  },
+  {
     name: 'Golden Star Donut',
     subtitle: '2x donuts · +120 base pts',
     description:
@@ -88,6 +97,13 @@ const OBSTACLES: GuideItem[] = [
     description:
       'Flaps horizontally in a wave. Land on its back from above to crush it for a high bounce and combo points.',
     sprite: SPRITE_BAT_A,
+  },
+  {
+    name: 'Mr. Fuzz',
+    subtitle: '240m+ · Potted chomper · Stompable (+125)',
+    description:
+      'Sits potted on solid platforms and periodically stretches his curly leafy stem tall to chomp. Watch for his warning shiver, stomp him from above, or toast him with the Flamethrower.',
+    sprite: SPRITE_MR_FUZZ_ICON,
   },
   {
     name: 'Storm Cloud',
@@ -240,8 +256,8 @@ export const FieldGuideModal: React.FC<FieldGuideModalProps> = ({ onClose }) => 
         <div className="flex items-center gap-1 border-b border-white/15 px-5 py-3">
           {(
             [
-              ['powerups', 'Power-Ups (7)'],
-              ['obstacles', 'Obstacles (6)'],
+              ['powerups', 'Power-Ups (8)'],
+              ['obstacles', 'Obstacles (7)'],
               ['platforms', 'Platforms (5)'],
             ] as const
           ).map(([id, label]) => (
