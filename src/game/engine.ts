@@ -1,5 +1,5 @@
 import { arcadeAudio } from './audio';
-import { DOWN_ZONE_START_RATIO, InputController } from './controls';
+import { getSlamButtonRect, InputController } from './controls';
 import {
   drawSpriteMatrix,
   LAMBO_BOUNCE,
@@ -28,6 +28,9 @@ import {
   SPRITE_MR_FUZZ_HEAD,
   SPRITE_MR_FUZZ_HEAD_CHOMP,
   SPRITE_MR_FUZZ_POT,
+  SPRITE_POGO_RIDDEN_COMPRESSED,
+  SPRITE_POGO_RIDDEN_EXTENDED,
+  SPRITE_POGO_STICK,
   SPRITE_PROPELLER,
   SPRITE_PROPELLER_HAT_A,
   SPRITE_PROPELLER_HAT_B,
@@ -71,19 +74,56 @@ const PROPELLER_VEL = -540;
 const GOLD_HELI_VEL = -605;
 const STOMP_VEL = -740;
 const SHIELD_RESCUE_VEL = -1090;
-const FAST_DROP_VEL = 610;
-const SLAM_JUMP_MULT = 1.096; // ~20.1% higher jump height when bouncing down onto a platform
+const FAST_DROP_VEL = 635;
+const SLAM_JUMP_MULT = 1.096; // ~20.1% higher jump height on 1st regular Boost Slam
+const SLAM_SECOND_JUMP_MULT = Math.sqrt(1.42); // +42% higher jump height on 2nd consecutive regular Boost Slam
 const MOON_BOOTS_JUMP_MULT = Math.sqrt(1.25); // Exact +25% higher jump height with Moon Boots
-const MOON_BOOTS_SLAM_MULT = Math.sqrt(1.33); // Exact +33% higher jump height with Moon Boots + Slam
-const SPRING_SLAM_MULT = Math.sqrt(1.065); // +6.5% higher bounce (5-8% range) when stomping a regular spring
-const FAST_DROP_GRACE = 0.13; // Forgiveness window if Down is released right as feet land
-const SLAM_ASCENT_GUARD = 0.2; // Prevents lingering Down press from cutting off Slam Bounce lift
+const MOON_BOOTS_SLAM_MULT = Math.sqrt(1.57); // +15% more boost than prior +42% (+57% height; no 2nd-slam chain)
+const POGO_JUMP_MULT = Math.sqrt(1.25 * 1.15); // Exact +15% higher bounce height than Moon Boots (~+43.8% over normal!)
+const POGO_SLAM_MULT = Math.sqrt(1.7); // Boost Slam lift on Blue Pogo Stick (+70% height; no 2nd-slam chain)
+const SPRING_MOON_BOOTS_MULT = Math.sqrt(1.1); // +10% higher spring bounce with Moon Boots
+const SPRING_POGO_MULT = Math.sqrt(1.18); // +18% higher regular spring bounce on Blue Pogo Stick
+const SPRING_SLAM_MULT = Math.sqrt(1.27); // +15% more boost than prior +12% (+27% spring height)
+const SPRING_MAX_SLAM_MULT = Math.sqrt(1.51); // +25% more boost than prior +26% (+51% spring height — Maximum Boost Slam!)
+const SPRING_POGO_SLAM_MULT = Math.sqrt(1.6); // +60% spring height when Boost Slamming a regular spring on Blue Pogo Stick!
+const STOMP_SLAM_MULT = Math.sqrt(1.28); // +28% higher jump height when Boost Slamming an enemy
+const STOMP_MOON_SLAM_MULT = Math.sqrt(1.42); // +42% higher jump height when Boost Slamming an enemy with Moon Boots
+const STOMP_POGO_MULT = Math.sqrt(1.32); // Higher enemy bop rebound on Blue Pogo Stick
+const STOMP_POGO_SLAM_MULT = Math.sqrt(1.52); // Higher enemy Boost Slam rebound on Blue Pogo Stick
+const FAST_DROP_GRACE = 0.14; // Forgiveness window if SLAM is released right as feet land
+const SLAM_ASCENT_GUARD = 0.2; // Prevents lingering SLAM hold from cutting off Slam Bounce lift
 
-const MOVE_ACCEL = 2350;
-const MAX_VX = 325;
-const FRICTION = 0.86;
-const ICE_FRICTION = 0.96;
+const MOVE_ACCEL = 2450;
+const MAX_VX = 390; // ~20% higher max floating sideways speed for realistic space-gravity recovery
+const FRICTION = 0.895; // Smoother, slightly floatier space glide
+const ICE_FRICTION = 0.965;
 const DOWN_BRAKE_FRICTION = 0.72; // Crisp air brake when charging straight down without L/R
+
+// Retro 8-bit / 1-bit Earth horizon map centered on Florida & the Gulf of Mexico
+// 'L' = green continent/island, 'W' = blue ocean
+const EARTH_GULF_MAP: readonly string[] = [
+  'LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLWWWWWWWWWWWWW',
+  'LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLWWWWWWWWWWWWWW',
+  'LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLWWWWWWWWWWWWW',
+  'LLLLLLLLLWWWWWLLLWWWWWLLLLLLLLLLWWWWWWWWWWWW',
+  'LLLLLLLWWWWWWWWWWWWWWWWWWLLLLLLLWWWWWWWWWWWW',
+  'LLLLLLWWWWWWWWWWWWWWWWWWWWLLLLLLLWWWWWWWWWWW',
+  'LLLLLLWWWWWWWWWWWWWWWWWWWWWWLLLLLLWWWWWWWWWW',
+  'LLLLLLLWWWWWWWWWWWWWWWWWWWWWLLLLLLWWWWWWWWWW',
+  'LLLLLLLLWWWWWWWWWWWWWWWWWWWWWLLLLLWWWWWWWWWW',
+  'LLLLLLLLLWWWWWWWWWWWWWWWWWWWWWLLLWWWLWWWWWWW',
+  'LLLLLLLLLLWWWWWWWWWWWWWWWWWWWWWWWWWWWWLWWWWW',
+  'LLLLLLLLLLLWWWWWWWLLLLLWWWWWWWWWWWWWWWWWWWWW',
+  'LLLLLLLLLLLLWWWWLLLLLLLLWWWWLLLLLLWWWWWWWWWW',
+  'LLLLLLLLLLLLLLLLLLLLLLLLWWWWWWLLLLLLLLWWWWWW',
+  'LLLLLLLLLLLLLLLLLLLLLLLWWWWWWWWWWWLLLLLLWWWW',
+  'LLLLLLLLLLLLLLLLLLLLWWWWWLLWWWWWWWWWWWWLLLWW',
+  'LLLLLLLLLLLLLLLLLLWWWWWWWWWWWWWWWWWWWWWWWWWW',
+  'LLLLLLLLLLLLLLLLWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+];
+
+const EARTH_SHRINK_START_ALT = 250;
+const EARTH_DISAPPEAR_ALT = 900;
 
 const LAMBO_W = 40;
 const LAMBO_H = 56;
@@ -144,6 +184,7 @@ const GOLD_HELI_COAST_OFF = 0.85; // Detaches early so Lambo never breaks landin
 const GOLD_HELI_MIN_ALT = 750;
 const MAGNET_DURATION = 8.5;
 const MOON_BOOTS_DURATION = 12.0;
+const POGO_DURATION_ALTITUDE = 350; // Blue Pogo Stick lasts for 350m of climb!
 const SLOWMO_DURATION = 6.5;
 const FLAMETHROWER_DURATION = 7.5;
 const COMBO_WINDOW = 2.9;
@@ -274,6 +315,7 @@ interface LamboEntity {
   goldHeliDetached: boolean;
   magnetTimer: number;
   moonBootsTimer: number;
+  pogoEndAltitude: number;
   slowmoTimer: number;
   flamethrowerTimer: number;
   autoShieldUnlocked: boolean;
@@ -287,6 +329,7 @@ interface LamboEntity {
   isFastDropping: boolean;
   fastDropGraceTimer: number;
   slamAscentGuardTimer: number;
+  regularSlamStreak: number;
 }
 
 export class LamboGameEngine {
@@ -430,6 +473,7 @@ export class LamboGameEngine {
       goldHeliDetached: false,
       magnetTimer: 0,
       moonBootsTimer: 0,
+      pogoEndAltitude: 0,
       slowmoTimer: 0,
       flamethrowerTimer: 0,
       autoShieldUnlocked: false,
@@ -443,7 +487,16 @@ export class LamboGameEngine {
       isFastDropping: false,
       fastDropGraceTimer: 0,
       slamAscentGuardTimer: 0,
+      regularSlamStreak: 0,
     };
+  }
+
+  private isPogoActive(): boolean {
+    return this.lambo.pogoEndAltitude > this.maxAltitude;
+  }
+
+  private getPogoRemainingMeters(): number {
+    return Math.max(0, Math.ceil(this.lambo.pogoEndAltitude - this.maxAltitude));
   }
 
   private getEnemyShieldCount(): number {
@@ -681,10 +734,9 @@ export class LamboGameEngine {
     clientY: number,
     pointerType = 'touch'
   ): void {
-    const wasDown = this.controls.getSnapshot().down;
     const rect = this.canvas.getBoundingClientRect();
     const zone = this.controls.setPointerDown(pointerId, clientX, clientY, rect, pointerType);
-    if (zone === 'down' && !wasDown) {
+    if (zone === 'slam') {
       this.triggerSlamHaptic(12);
     }
   }
@@ -696,12 +748,8 @@ export class LamboGameEngine {
     isPrimaryButtonHeld: boolean
   ): void {
     if (!this.controls.hasActivePointer(pointerId)) return;
-    const wasDown = this.controls.getSnapshot().down;
     const rect = this.canvas.getBoundingClientRect();
     this.controls.setPointerMove(pointerId, clientX, clientY, rect, isPrimaryButtonHeld);
-    if (!wasDown && this.controls.getSnapshot().down) {
-      this.triggerSlamHaptic(12);
-    }
   }
 
   public handlePointerUp(pointerId: number): void {
@@ -939,6 +987,13 @@ export class LamboGameEngine {
               Math.abs(existing.y - nextY) < 950
           );
 
+        const canOfferPogo = !this.platforms.some(
+          (existing) =>
+            existing.item?.kind === 'pogo_stick' &&
+            !existing.item.collected &&
+            Math.abs(existing.y - nextY) < 950
+        );
+
         if (canOfferFlame && itemRoll < (flameBoosted ? 0.18 : 0.016)) {
           item = { kind: 'flamethrower', collected: false, extended: false, offsetX: pw / 2 - 14 };
           this.fuzzPowerupBoostPlatforms = 0;
@@ -950,25 +1005,28 @@ export class LamboGameEngine {
         } else if (altAtSpawn > 130 && itemRoll < 0.062) {
           // Normal Propeller Beanie (0.024 spawn slice)
           item = { kind: 'propeller', collected: false, extended: false, offsetX: pw / 2 - 14 };
-        } else if (itemRoll < 0.088) {
-          // Moon Boots (available right from 0m+ at normal rarity, 12s duration)
+        } else if (itemRoll >= 0.062 && itemRoll < 0.088) {
+          // Moon Boots (available right from 0m+ at 0.026 chance, 12s duration)
           item = { kind: 'moon_boots', collected: false, extended: false, offsetX: pw / 2 - 14 };
-        } else if (altAtSpawn > 190 && !this.lambo.hasHorns && itemRoll < 0.11) {
+        } else if (canOfferPogo && itemRoll >= 0.088 && itemRoll < 0.0967) {
+          // Cute Blue Pogo Stick (0m+, exact 0.0087 slice = 3x rarer than Moon Boots' 0.026, lasts 350m!)
+          item = { kind: 'pogo_stick', collected: false, extended: false, offsetX: pw / 2 - 12 };
+        } else if (altAtSpawn > 190 && !this.lambo.hasHorns && itemRoll < 0.118) {
           // Lambo Horns — separate shield-type power-up (stays until broken headbutting an enemy from below!)
           item = { kind: 'horns', collected: false, extended: false, offsetX: pw / 2 - 14 };
-        } else if (altAtSpawn > 160 && itemRoll < 0.138) {
+        } else if (altAtSpawn > 160 && itemRoll < 0.146) {
           // Enemy Shield pickup (stackable up to 3 total shields)
           item = { kind: 'shield', collected: false, extended: false, offsetX: pw / 2 - 12 };
-        } else if (altAtSpawn > 240 && itemRoll < 0.158) {
+        } else if (altAtSpawn > 240 && itemRoll < 0.166) {
           // Dedicated Fall Shield pickup (max 1 held at once)
           item = { kind: 'fall_shield', collected: false, extended: false, offsetX: pw / 2 - 12 };
-        } else if (altAtSpawn > 120 && itemRoll < 0.186) {
+        } else if (altAtSpawn > 120 && itemRoll < 0.194) {
           item = { kind: 'magnet', collected: false, extended: false, offsetX: pw / 2 - 12 };
-        } else if (altAtSpawn > 280 && itemRoll < 0.208) {
+        } else if (altAtSpawn > 280 && itemRoll < 0.216) {
           item = { kind: 'slowmo', collected: false, extended: false, offsetX: pw / 2 - 10 };
-        } else if (altAtSpawn > 180 && itemRoll < 0.246) {
+        } else if (altAtSpawn > 180 && itemRoll < 0.254) {
           item = { kind: 'trampoline', collected: false, extended: false, offsetX: pw / 2 - 18 };
-        } else if (itemRoll < 0.331) {
+        } else if (itemRoll < 0.339) {
           item = { kind: 'spring', collected: false, extended: false, offsetX: pw / 2 - 12 };
         }
 
@@ -1603,10 +1661,11 @@ export class LamboGameEngine {
     if (this.lambo.x + LAMBO_W < 0) this.lambo.x = SHAFT_W;
     else if (this.lambo.x > SHAFT_W) this.lambo.x = -LAMBO_W;
 
-    // Vertical physics: Rocket vs Golden Helicopter vs Propeller vs Gravity + Straight-Down Fast Drop
+    // Vertical physics: Rocket vs Golden Helicopter vs Propeller vs Gravity + Hold-SLAM Boost Dive
     if (this.lambo.rocketTimer > 0) {
       this.lambo.isFastDropping = false;
       this.lambo.fastDropGraceTimer = 0;
+      this.lambo.regularSlamStreak = 0;
       this.lambo.rocketTimer = Math.max(0, this.lambo.rocketTimer - dt);
       if (this.lambo.rocketTimer > 0.3) {
         this.lambo.vy = ROCKET_VEL;
@@ -1618,6 +1677,7 @@ export class LamboGameEngine {
     } else if (this.lambo.goldHeliTimer > 0) {
       this.lambo.isFastDropping = false;
       this.lambo.fastDropGraceTimer = 0;
+      this.lambo.regularSlamStreak = 0;
       this.lambo.goldHeliTimer = Math.max(0, this.lambo.goldHeliTimer - dt);
       if (this.lambo.goldHeliTimer > GOLD_HELI_COAST_OFF) {
         this.lambo.vy = GOLD_HELI_VEL;
@@ -1676,6 +1736,7 @@ export class LamboGameEngine {
     } else if (this.lambo.propellerTimer > 0) {
       this.lambo.isFastDropping = false;
       this.lambo.fastDropGraceTimer = 0;
+      this.lambo.regularSlamStreak = 0;
       this.lambo.propellerTimer = Math.max(0, this.lambo.propellerTimer - dt);
       if (this.lambo.propellerTimer > 0.35) {
         this.lambo.vy = PROPELLER_VEL;
@@ -1687,8 +1748,8 @@ export class LamboGameEngine {
       }
     } else {
       this.lambo.vy += GRAVITY * dt;
-      // Fast Drop / Slam Dive (protected right after a bounce so lingering presses don't clip apex)
-      if (ctrl.down && this.lambo.slamAscentGuardTimer <= 0 && this.lambo.vy > -70) {
+      // Direct-Hold Boost Slam (protected briefly right after a bounce)
+      if (ctrl.down && this.lambo.slamAscentGuardTimer <= 0 && this.lambo.vy > -180) {
         this.lambo.vy = Math.max(this.lambo.vy, FAST_DROP_VEL);
         this.lambo.isFastDropping = true;
         this.lambo.fastDropGraceTimer = FAST_DROP_GRACE;
@@ -1783,7 +1844,7 @@ export class LamboGameEngine {
         this.lambo.propellerTimer <= 0 &&
         !goldHeliSmashing
       ) {
-        // Spring bounce
+        // Spring bounce (supports Blue Pogo Stick, Moon Boots, Boost Slam, and stacked Maximum Boost Slam!)
         if (p.item && p.item.kind === 'spring') {
           const sx = p.x + p.item.offsetX;
           const sy = p.y - 14;
@@ -1793,27 +1854,87 @@ export class LamboGameEngine {
             prevBottom <= p.y + 10 &&
             currBottom >= sy
           ) {
-            const isSlamSpring = this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
+            const isSlamSpring =
+              ctrl.down || this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
+            const hasPogo = this.isPogoActive();
+            const hasMoonBoots = !hasPogo && this.lambo.moonBootsTimer > 0;
+            const isPogoMaxSlam = isSlamSpring && hasPogo;
+            const isMaxBoostSlam = isSlamSpring && hasMoonBoots;
+            const springMult = isPogoMaxSlam
+              ? SPRING_POGO_SLAM_MULT
+              : isMaxBoostSlam
+              ? SPRING_MAX_SLAM_MULT
+              : isSlamSpring
+              ? SPRING_SLAM_MULT
+              : hasPogo
+              ? SPRING_POGO_MULT
+              : hasMoonBoots
+              ? SPRING_MOON_BOOTS_MULT
+              : 1;
+
             this.lambo.y = sy - LAMBO_H;
-            this.lambo.vy = isSlamSpring ? SPRING_VEL * SPRING_SLAM_MULT : SPRING_VEL;
+            this.lambo.vy = SPRING_VEL * springMult;
             this.lambo.isFastDropping = false;
             this.lambo.fastDropGraceTimer = 0;
+            this.lambo.regularSlamStreak = 0;
             this.lambo.slamAscentGuardTimer = SLAM_ASCENT_GUARD;
-            this.lambo.squishTimer = isSlamSpring ? 0.16 : 0.14;
-            this.lambo.stretchTimer = isSlamSpring ? 0.26 : 0.22;
+            this.lambo.squishTimer =
+              isPogoMaxSlam || isMaxBoostSlam
+                ? 0.19
+                : isSlamSpring || hasPogo || hasMoonBoots
+                ? 0.16
+                : 0.14;
+            this.lambo.stretchTimer =
+              isPogoMaxSlam || isMaxBoostSlam
+                ? 0.3
+                : isSlamSpring || hasPogo || hasMoonBoots
+                ? 0.26
+                : 0.22;
             p.item.extended = true;
             p.springAnim = 0.45;
-            this.triggerShake(isSlamSpring ? 4.8 : 4);
-            if (isSlamSpring) {
+
+            if (isPogoMaxSlam) {
+              this.triggerShake(6.2);
+              this.triggerSlamHaptic(24);
+              arcadeAudio.playMaxMoonSlam();
+              this.spawnParticles(sx + 12, sy, 18, 270, -135, 80, 0.46, '#4DA6FF');
+              this.spawnParticles(sx + 12, sy, 14, 240, -110, 75, 0.42, '#F5D061');
+              this.spawnParticles(sx + 12, sy, 12, 200, -90, 85, 0.38, '#FFFFFF');
+              this.addFloatingText(sx + 12, sy - 12, 'POGO MAX SLAM!', '#4DA6FF');
+            } else if (isMaxBoostSlam) {
+              this.triggerShake(6);
+              this.triggerSlamHaptic(24);
+              arcadeAudio.playMaxMoonSlam();
+              this.spawnParticles(sx + 12, sy, 16, 260, -130, 80, 0.44, '#8CE8FF');
+              this.spawnParticles(sx + 12, sy, 14, 240, -110, 75, 0.42, '#F5D061');
+              this.spawnParticles(sx + 12, sy, 12, 200, -90, 85, 0.38, '#FFFFFF');
+              this.addFloatingText(sx + 12, sy - 12, 'MAX MOON SLAM!', '#F5D061');
+            } else if (isSlamSpring) {
+              this.triggerShake(4.8);
               this.triggerSlamHaptic(18);
-            }
-            arcadeAudio.playSpring();
-            this.spawnParticles(sx + 12, sy, 12, 160, -80, 90, 0.35, '#FFFFFF');
-            if (isSlamSpring) {
+              arcadeAudio.playSpring();
+              this.spawnParticles(sx + 12, sy, 12, 160, -80, 90, 0.35, '#FFFFFF');
               this.spawnParticles(sx + 12, sy, 10, 220, -100, 60, 0.38, '#F5D061');
               this.spawnParticles(sx + 12, sy, 8, 190, -70, 50, 0.34, '#8CE8FF');
               this.addFloatingText(sx + 12, sy - 10, 'SUPER BOING!', '#F5D061');
+            } else if (hasPogo) {
+              this.triggerShake(4.5);
+              arcadeAudio.playSpring();
+              arcadeAudio.playPogoBounce(false);
+              this.spawnParticles(sx + 12, sy, 12, 180, -90, 85, 0.36, '#FFFFFF');
+              this.spawnParticles(sx + 12, sy, 12, 210, -95, 60, 0.38, '#4DA6FF');
+              this.addFloatingText(sx + 12, sy - 10, 'POGO BOING!', '#4DA6FF');
+            } else if (hasMoonBoots) {
+              this.triggerShake(4.3);
+              arcadeAudio.playSpring();
+              arcadeAudio.playMoonBootsJump(false);
+              this.spawnParticles(sx + 12, sy, 12, 170, -85, 85, 0.35, '#FFFFFF');
+              this.spawnParticles(sx + 12, sy, 10, 200, -90, 60, 0.36, '#8CE8FF');
+              this.addFloatingText(sx + 12, sy - 10, 'MOON BOING!', '#8CE8FF');
             } else {
+              this.triggerShake(4);
+              arcadeAudio.playSpring();
+              this.spawnParticles(sx + 12, sy, 12, 160, -80, 90, 0.35, '#FFFFFF');
               this.addFloatingText(sx + 12, sy - 10, 'BOING!', '#FFFFFF');
             }
             break;
@@ -1834,6 +1955,7 @@ export class LamboGameEngine {
             this.lambo.vy = TRAMPOLINE_VEL;
             this.lambo.isFastDropping = false;
             this.lambo.fastDropGraceTimer = 0;
+            this.lambo.regularSlamStreak = 0;
             this.lambo.slamAscentGuardTimer = SLAM_ASCENT_GUARD;
             this.lambo.spinTimer = 0.65;
             this.lambo.stretchTimer = 0.2;
@@ -1846,7 +1968,7 @@ export class LamboGameEngine {
           }
         }
 
-        // Standard platform landing (generous swept foot window + ~20% Slam Bounce boost!)
+        // Standard platform landing (generous swept foot window + Blue Pogo / Moon Boots / 1st & 2nd Slam!)
         if (
           this.isPhasePlatformSolid(p) &&
           footRight > p.x &&
@@ -1854,12 +1976,30 @@ export class LamboGameEngine {
           prevBottom <= p.y + 14 &&
           currBottom >= p.y
         ) {
-          const isSlamBounce = this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
-          const hasMoonBoots = this.lambo.moonBootsTimer > 0;
-          const jumpMult = hasMoonBoots
+          const isSlamBounce =
+            ctrl.down || this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
+          const hasPogo = this.isPogoActive();
+          const hasMoonBoots = !hasPogo && this.lambo.moonBootsTimer > 0;
+          // 2nd consecutive regular Boost Slam jumps higher (with distinct sound), then resets!
+          // Neither Blue Pogo Stick nor Moon Boots arm a 2nd-slam double-jump boost.
+          const isSecondSlam =
+            isSlamBounce && !hasPogo && !hasMoonBoots && this.lambo.regularSlamStreak === 1;
+          if (isSlamBounce && !hasPogo && !hasMoonBoots) {
+            this.lambo.regularSlamStreak = isSecondSlam ? 0 : 1;
+          } else {
+            this.lambo.regularSlamStreak = 0;
+          }
+
+          const jumpMult = hasPogo
+            ? isSlamBounce
+              ? POGO_SLAM_MULT
+              : POGO_JUMP_MULT
+            : hasMoonBoots
             ? isSlamBounce
               ? MOON_BOOTS_SLAM_MULT
               : MOON_BOOTS_JUMP_MULT
+            : isSecondSlam
+            ? SLAM_SECOND_JUMP_MULT
             : isSlamBounce
             ? SLAM_JUMP_MULT
             : 1;
@@ -1869,21 +2009,37 @@ export class LamboGameEngine {
           this.lambo.isFastDropping = false;
           this.lambo.fastDropGraceTimer = 0;
           this.lambo.slamAscentGuardTimer = isSlamBounce ? SLAM_ASCENT_GUARD : 0.08;
-          this.lambo.squishTimer = isSlamBounce || hasMoonBoots ? 0.16 : 0.11;
-          this.lambo.stretchTimer = isSlamBounce || hasMoonBoots ? 0.24 : 0.14;
+          this.lambo.squishTimer =
+            isSecondSlam || (hasPogo && isSlamBounce)
+              ? 0.19
+              : isSlamBounce || hasPogo || hasMoonBoots
+              ? 0.16
+              : 0.11;
+          this.lambo.stretchTimer =
+            isSecondSlam || (hasPogo && isSlamBounce)
+              ? 0.28
+              : isSlamBounce || hasPogo || hasMoonBoots
+              ? 0.24
+              : 0.14;
 
           if (p.kind === 'fragile') {
             p.broken = true;
             this.lambo.vy = JUMP_VEL * jumpMult;
-            if (hasMoonBoots) arcadeAudio.playMoonBootsJump(isSlamBounce);
+            if (hasPogo) arcadeAudio.playPogoBounce(isSlamBounce);
+            else if (hasMoonBoots) arcadeAudio.playMoonBootsJump(isSlamBounce);
+            else if (isSecondSlam) arcadeAudio.playSecondSlamJump(false);
             else if (isSlamBounce) arcadeAudio.playSlamJump(false);
             arcadeAudio.playBreak();
             this.spawnParticles(p.x + p.w / 2, p.y + 4, 14, 190, 20, 150, 0.42, '#FFFFFF');
           } else if (p.kind === 'ice') {
             this.lambo.vy = ICE_JUMP_VEL * jumpMult;
             this.lambo.iceSlideTimer = 0.9;
-            if (hasMoonBoots) {
+            if (hasPogo) {
+              arcadeAudio.playPogoBounce(isSlamBounce);
+            } else if (hasMoonBoots) {
               arcadeAudio.playMoonBootsJump(isSlamBounce);
+            } else if (isSecondSlam) {
+              arcadeAudio.playSecondSlamJump(true);
             } else if (isSlamBounce) {
               arcadeAudio.playSlamJump(true);
             } else {
@@ -1893,8 +2049,12 @@ export class LamboGameEngine {
           } else if (p.kind === 'conveyor') {
             this.lambo.vy = JUMP_VEL * jumpMult;
             this.lambo.vx = Math.max(-MAX_VX, Math.min(MAX_VX, this.lambo.vx + p.conveyorDir * 195));
-            if (hasMoonBoots) {
+            if (hasPogo) {
+              arcadeAudio.playPogoBounce(isSlamBounce);
+            } else if (hasMoonBoots) {
               arcadeAudio.playMoonBootsJump(isSlamBounce);
+            } else if (isSecondSlam) {
+              arcadeAudio.playSecondSlamJump(false);
             } else if (isSlamBounce) {
               arcadeAudio.playSlamJump(false);
             } else {
@@ -1903,8 +2063,12 @@ export class LamboGameEngine {
             this.spawnParticles(landCx, p.y, 7, 120, -25, 40, 0.25, '#FFFFFF');
           } else {
             this.lambo.vy = JUMP_VEL * jumpMult;
-            if (hasMoonBoots) {
+            if (hasPogo) {
+              arcadeAudio.playPogoBounce(isSlamBounce);
+            } else if (hasMoonBoots) {
               arcadeAudio.playMoonBootsJump(isSlamBounce);
+            } else if (isSecondSlam) {
+              arcadeAudio.playSecondSlamJump(false);
             } else if (isSlamBounce) {
               arcadeAudio.playSlamJump(false);
             } else {
@@ -1913,31 +2077,53 @@ export class LamboGameEngine {
             this.spawnParticles(landCx, p.y, 6, 95, -25, 45, 0.25, '#FFFFFF');
           }
 
-          if (hasMoonBoots && !isSlamBounce) {
+          if (hasPogo && !isSlamBounce) {
+            // Cute arcade-blue spring puff on every Pogo Stick bounce
+            this.spawnParticles(landCx, p.y, 10, 190, -65, 25, 0.34, '#4DA6FF');
+            this.spawnParticles(landCx, p.y, 5, 140, -50, 20, 0.28, '#8CE8FF');
+          } else if (hasMoonBoots && !isSlamBounce) {
             // Crisp lunar hoof-spring puff on +25% Moon Boots bounces
             this.spawnParticles(landCx, p.y, 8, 175, -55, 25, 0.32, '#8CE8FF');
           }
 
           if (isSlamBounce) {
-            this.triggerShake(hasMoonBoots ? 2.5 : 2.2);
-            this.triggerSlamHaptic(18);
+            this.triggerShake(hasPogo ? 3.4 : isSecondSlam ? 3.2 : hasMoonBoots ? 2.8 : 2.2);
+            this.triggerSlamHaptic(hasPogo || isSecondSlam ? 22 : 18);
             // Crisp sideways & upward pixel impact puff for Slam Bounce feedback
-            this.spawnParticles(landCx, p.y, 10, 240, -65, 25, 0.34, '#FFFFFF');
             this.spawnParticles(
               landCx,
               p.y,
-              8,
-              210,
-              -90,
-              30,
-              0.38,
-              hasMoonBoots || p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
+              hasPogo || isSecondSlam ? 14 : 10,
+              240,
+              -65,
+              25,
+              0.36,
+              '#FFFFFF'
             );
+            this.spawnParticles(
+              landCx,
+              p.y,
+              hasPogo || isSecondSlam ? 12 : 8,
+              220,
+              -95,
+              30,
+              0.4,
+              hasPogo ? '#4DA6FF' : hasMoonBoots || p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
+            );
+            if (hasPogo || isSecondSlam) {
+              this.spawnParticles(landCx, p.y, 8, 190, -110, 20, 0.38, '#8CE8FF');
+            }
             this.addFloatingText(
               landCx,
               p.y - 10,
-              hasMoonBoots ? 'MOON SLAM!' : 'BOOST!',
-              hasMoonBoots || p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
+              hasPogo
+                ? 'POGO SLAM!'
+                : hasMoonBoots
+                ? 'MOON SLAM!'
+                : isSecondSlam
+                ? 'DOUBLE SLAM!'
+                : 'BOOST!',
+              hasPogo ? '#4DA6FF' : hasMoonBoots || p.kind === 'ice' ? '#8CE8FF' : '#F5D061'
             );
           }
           break;
@@ -1973,29 +2159,58 @@ export class LamboGameEngine {
         d.collected = true;
         const cx = d.x + d.w / 2;
         const cy = d.y + d.h / 2;
+        // Blue Pogo Stick doubles donut/pastry score points without doubling Donut Leaderboard counts!
+        const pogoScoreMult = this.isPogoActive() ? 2 : 1;
         if (d.kind === 'french_cruller') {
           this.donutCount += 5;
           arcadeAudio.playFrenchCruller(this.combo);
           this.spawnParticles(cx, cy, 18, 190, -140, 120, 0.45, '#F5D061');
-          this.spawnParticles(cx, cy, 10, 150, -110, 100, 0.4, '#FFFFFF');
-          this.addComboAction(260, cx, d.y - 4, 'CRULLER +5', '#F5D061');
+          this.spawnParticles(cx, cy, 10, 150, -110, 100, 0.4, pogoScoreMult > 1 ? '#4DA6FF' : '#FFFFFF');
+          this.addComboAction(
+            260 * pogoScoreMult,
+            cx,
+            d.y - 4,
+            pogoScoreMult > 1 ? '2X CRULLER' : 'CRULLER +5',
+            pogoScoreMult > 1 ? '#4DA6FF' : '#F5D061'
+          );
         } else if (d.kind === 'coffee_roll') {
           this.donutCount += 3;
           arcadeAudio.playCoffeeRoll(this.combo);
           this.spawnParticles(cx, cy, 16, 175, -120, 110, 0.42, '#F5D061');
-          this.spawnParticles(cx, cy, 8, 140, -100, 90, 0.36, '#FFFFFF');
-          this.addComboAction(180, cx, d.y - 4, 'COFFEE ROLL +3', '#F5D061');
+          this.spawnParticles(cx, cy, 8, 140, -100, 90, 0.36, pogoScoreMult > 1 ? '#4DA6FF' : '#FFFFFF');
+          this.addComboAction(
+            180 * pogoScoreMult,
+            cx,
+            d.y - 4,
+            pogoScoreMult > 1 ? '2X ROLL' : 'COFFEE ROLL +3',
+            pogoScoreMult > 1 ? '#4DA6FF' : '#F5D061'
+          );
         } else if (d.kind === 'golden') {
           this.donutCount += 2;
           arcadeAudio.playDonut(this.combo, true);
           this.spawnParticles(cx, cy, 14, 150, -100, 100, 0.36, '#F5D061');
-          this.addComboAction(120, cx, d.y, 'GOLD', '#F5D061');
+          if (pogoScoreMult > 1) {
+            this.spawnParticles(cx, cy, 6, 130, -90, 80, 0.32, '#4DA6FF');
+          }
+          this.addComboAction(
+            120 * pogoScoreMult,
+            cx,
+            d.y,
+            pogoScoreMult > 1 ? '2X GOLD' : 'GOLD',
+            pogoScoreMult > 1 ? '#4DA6FF' : '#F5D061'
+          );
         } else {
           this.donutCount += 1;
           arcadeAudio.playDonut(this.combo, false);
-          this.spawnParticles(cx, cy, 9, 150, -100, 100, 0.36, '#FFFFFF');
-          const baseVal = this.lambo.magnetTimer > 0 ? 65 : 50;
-          this.addComboAction(baseVal, cx, d.y, undefined, '#FFFFFF');
+          this.spawnParticles(cx, cy, 9, 150, -100, 100, 0.36, pogoScoreMult > 1 ? '#4DA6FF' : '#FFFFFF');
+          const baseVal = (this.lambo.magnetTimer > 0 ? 65 : 50) * pogoScoreMult;
+          this.addComboAction(
+            baseVal,
+            cx,
+            d.y,
+            pogoScoreMult > 1 ? '2X' : undefined,
+            pogoScoreMult > 1 ? '#4DA6FF' : '#FFFFFF'
+          );
         }
       }
     }
@@ -2293,7 +2508,7 @@ export class LamboGameEngine {
         const headY2 = obs.y + 28;
         const overlapsHead = lx2 > headX1 && lx1 < headX2 && ly2 > headY1 && ly1 < headY2;
 
-        // Head stomp check (generous top-of-head stomp window!)
+        // Head stomp check (generous top-of-head stomp window + Boost Slam extra lift!)
         if (
           overlapsHead &&
           this.lambo.vy > 0 &&
@@ -2302,17 +2517,70 @@ export class LamboGameEngine {
           !goldHeliSmashing &&
           prevBottom <= obs.y + 22
         ) {
+          const isSlamStomp =
+            ctrl.down || this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
+          const hasPogo = this.isPogoActive();
+          const hasMoonBoots = !hasPogo && this.lambo.moonBootsTimer > 0;
+          const stompMult = isSlamStomp
+            ? hasPogo
+              ? STOMP_POGO_SLAM_MULT
+              : hasMoonBoots
+              ? STOMP_MOON_SLAM_MULT
+              : STOMP_SLAM_MULT
+            : hasPogo
+            ? STOMP_POGO_MULT
+            : hasMoonBoots
+            ? Math.sqrt(1.15)
+            : 1;
+          const pogoScoreMult = hasPogo ? 2 : 1;
+
           this.lambo.y = obs.y - LAMBO_H;
-          this.lambo.vy = STOMP_VEL;
-          this.lambo.squishTimer = 0.14;
-          this.lambo.stretchTimer = 0.18;
-          this.hitstopTimer = this.screenShakeEnabled ? 0.045 : 0;
-          this.triggerShake(4.5);
-          arcadeAudio.playStomp();
+          this.lambo.vy = STOMP_VEL * stompMult;
+          this.lambo.isFastDropping = false;
+          this.lambo.fastDropGraceTimer = 0;
+          this.lambo.regularSlamStreak = 0;
+          this.lambo.slamAscentGuardTimer = isSlamStomp ? SLAM_ASCENT_GUARD : 0.08;
+          this.lambo.squishTimer = isSlamStomp || hasPogo ? 0.17 : 0.14;
+          this.lambo.stretchTimer = isSlamStomp || hasPogo ? 0.24 : 0.18;
+          this.hitstopTimer = this.screenShakeEnabled ? (isSlamStomp ? 0.055 : 0.045) : 0;
+          this.triggerShake(isSlamStomp ? 5.6 : hasPogo ? 5.0 : 4.5);
+          if (isSlamStomp) {
+            this.triggerSlamHaptic(20);
+            arcadeAudio.playStompSlam(hasMoonBoots || hasPogo);
+          } else if (hasPogo) {
+            arcadeAudio.playPogoBounce(false);
+            arcadeAudio.playStomp();
+          } else {
+            arcadeAudio.playStomp();
+          }
           obs.defeated = true;
           this.stompCount++;
           this.spawnParticles(obs.x + obs.w / 2, obs.y + 14, 18, 220, -150, 120, 0.44, '#F5D061');
-          this.addComboAction(125, obs.x + obs.w / 2, obs.y - 8, 'FUZZ STOMP', '#F5D061');
+          if (isSlamStomp || hasPogo) {
+            this.spawnParticles(
+              obs.x + obs.w / 2,
+              obs.y + 14,
+              12,
+              240,
+              -120,
+              60,
+              0.4,
+              hasPogo ? '#4DA6FF' : '#8CE8FF'
+            );
+          }
+          this.addComboAction(
+            (isSlamStomp ? 150 : 125) * pogoScoreMult,
+            obs.x + obs.w / 2,
+            obs.y - 8,
+            hasPogo
+              ? isSlamStomp
+                ? '2X FUZZ SLAM'
+                : '2X POGO BOP'
+              : isSlamStomp
+              ? 'FUZZ SLAM'
+              : 'FUZZ STOMP',
+            hasPogo ? '#4DA6FF' : isSlamStomp ? '#8CE8FF' : '#F5D061'
+          );
           continue;
         }
 
@@ -2370,7 +2638,7 @@ export class LamboGameEngine {
           obs.kind === 'ufo' ||
           (obs.kind === 'storm_cloud' && obs.boltState === 'idle');
 
-        // Stomp from above!
+        // Stomp from above (supports Boost Slam for higher pounce rebound!)
         if (
           isStompable &&
           this.lambo.vy > 0 &&
@@ -2379,25 +2647,110 @@ export class LamboGameEngine {
           !goldHeliSmashing &&
           prevBottom <= obs.y + obs.h * 0.65
         ) {
+          const isSlamStomp =
+            ctrl.down || this.lambo.isFastDropping || this.lambo.fastDropGraceTimer > 0;
+          const hasPogo = this.isPogoActive();
+          const hasMoonBoots = !hasPogo && this.lambo.moonBootsTimer > 0;
+          const stompMult = isSlamStomp
+            ? hasPogo
+              ? STOMP_POGO_SLAM_MULT
+              : hasMoonBoots
+              ? STOMP_MOON_SLAM_MULT
+              : STOMP_SLAM_MULT
+            : hasPogo
+            ? STOMP_POGO_MULT
+            : hasMoonBoots
+            ? Math.sqrt(1.15)
+            : 1;
+          const pogoScoreMult = hasPogo ? 2 : 1;
+
           this.lambo.y = obs.y - LAMBO_H;
-          this.lambo.vy = STOMP_VEL;
-          this.lambo.squishTimer = 0.14;
-          this.lambo.stretchTimer = 0.18;
-          this.hitstopTimer = this.screenShakeEnabled ? 0.045 : 0;
-          this.triggerShake(4.5);
-          arcadeAudio.playStomp();
+          this.lambo.vy = STOMP_VEL * stompMult;
+          this.lambo.isFastDropping = false;
+          this.lambo.fastDropGraceTimer = 0;
+          this.lambo.regularSlamStreak = 0;
+          this.lambo.slamAscentGuardTimer = isSlamStomp ? SLAM_ASCENT_GUARD : 0.08;
+          this.lambo.squishTimer = isSlamStomp || hasPogo ? 0.17 : 0.14;
+          this.lambo.stretchTimer = isSlamStomp || hasPogo ? 0.24 : 0.18;
+          this.hitstopTimer = this.screenShakeEnabled ? (isSlamStomp ? 0.055 : 0.045) : 0;
+          this.triggerShake(isSlamStomp ? 5.6 : hasPogo ? 5.0 : 4.5);
+          if (isSlamStomp) {
+            this.triggerSlamHaptic(20);
+            arcadeAudio.playStompSlam(hasMoonBoots || hasPogo);
+          } else if (hasPogo) {
+            arcadeAudio.playPogoBounce(false);
+            arcadeAudio.playStomp();
+          } else {
+            arcadeAudio.playStomp();
+          }
 
           if (obs.kind === 'storm_cloud') {
             // Safe top bounce off uncharged storm cloud
             this.spawnParticles(obs.x + obs.w / 2, obs.y, 10, 150, -60, 60, 0.32, '#FFFFFF');
-            this.addComboAction(80, obs.x + obs.w / 2, obs.y - 10, 'CLOUD HOP', '#FFFFFF');
+            if (isSlamStomp || hasPogo) {
+              this.spawnParticles(
+                obs.x + obs.w / 2,
+                obs.y,
+                10,
+                210,
+                -100,
+                40,
+                0.38,
+                hasPogo ? '#4DA6FF' : '#8CE8FF'
+              );
+            }
+            this.addComboAction(
+              (isSlamStomp ? 105 : 80) * pogoScoreMult,
+              obs.x + obs.w / 2,
+              obs.y - 10,
+              hasPogo
+                ? isSlamStomp
+                  ? '2X CLOUD SLAM'
+                  : '2X CLOUD BOP'
+                : isSlamStomp
+                ? 'CLOUD SLAM'
+                : 'CLOUD HOP',
+              hasPogo ? '#4DA6FF' : isSlamStomp ? '#8CE8FF' : '#FFFFFF'
+            );
           } else {
             obs.defeated = true;
             this.stompCount++;
             this.spawnParticles(obs.x + obs.w / 2, obs.y + obs.h / 2, 16, 220, -140, 120, 0.42, '#F5D061');
-            const pts = obs.kind === 'ufo' ? 150 : 100;
-            const tag = obs.kind === 'ufo' ? 'UFO CRUSH' : 'STOMP';
-            this.addComboAction(pts, obs.x + obs.w / 2, obs.y - 8, tag, '#F5D061');
+            if (isSlamStomp || hasPogo) {
+              this.spawnParticles(
+                obs.x + obs.w / 2,
+                obs.y + obs.h / 2,
+                12,
+                240,
+                -120,
+                60,
+                0.4,
+                hasPogo ? '#4DA6FF' : '#8CE8FF'
+              );
+            }
+            const basePts = obs.kind === 'ufo' ? (isSlamStomp ? 185 : 150) : isSlamStomp ? 125 : 100;
+            const tag = hasPogo
+              ? obs.kind === 'ufo'
+                ? isSlamStomp
+                  ? '2X UFO SLAM'
+                  : '2X UFO BOP'
+                : isSlamStomp
+                ? '2X SLAM BOP'
+                : '2X POGO BOP'
+              : obs.kind === 'ufo'
+              ? isSlamStomp
+                ? 'UFO SLAM'
+                : 'UFO CRUSH'
+              : isSlamStomp
+              ? 'SLAM STOMP'
+              : 'STOMP';
+            this.addComboAction(
+              basePts * pogoScoreMult,
+              obs.x + obs.w / 2,
+              obs.y - 8,
+              tag,
+              hasPogo ? '#4DA6FF' : isSlamStomp ? '#8CE8FF' : '#F5D061'
+            );
           }
           continue;
         }
@@ -2435,6 +2788,28 @@ export class LamboGameEngine {
     const currentAlt = Math.max(0, Math.floor(-this.cameraY / 10));
     if (currentAlt > this.maxAltitude) {
       this.maxAltitude = currentAlt;
+
+      // Expire distance-based 350m Blue Pogo Stick cleanly once target altitude is reached
+      if (this.lambo.pogoEndAltitude > 0 && this.maxAltitude >= this.lambo.pogoEndAltitude) {
+        this.lambo.pogoEndAltitude = 0;
+        this.spawnParticles(
+          this.lambo.x + LAMBO_W / 2,
+          this.lambo.y + LAMBO_H,
+          14,
+          190,
+          -90,
+          110,
+          0.4,
+          '#4DA6FF'
+        );
+        this.addFloatingText(
+          this.lambo.x + LAMBO_W / 2,
+          this.lambo.y - 10,
+          'POGO DONE!',
+          '#4DA6FF'
+        );
+        this.emitHud(true);
+      }
 
       // Check Altitude Zone milestones
       for (let z = this.currentZoneIndex + 1; z < ALTITUDE_ZONES.length; z++) {
@@ -2653,6 +3028,14 @@ export class LamboGameEngine {
       this.spawnParticles(x, y, 16, 190, -140, 120, 0.42, '#8CE8FF');
       this.spawnParticles(x, y, 10, 160, -110, 100, 0.36, '#FFFFFF');
       this.addFloatingText(x, y, 'MOON BOOTS!', '#8CE8FF');
+    } else if (kind === 'pogo_stick') {
+      this.lambo.pogoEndAltitude = this.maxAltitude + POGO_DURATION_ALTITUDE;
+      this.lambo.regularSlamStreak = 0;
+      arcadeAudio.playPogoPickup();
+      this.spawnParticles(x, y, 18, 210, -150, 120, 0.44, '#4DA6FF');
+      this.spawnParticles(x, y, 12, 170, -120, 100, 0.38, '#8CE8FF');
+      this.spawnParticles(x, y, 8, 150, -100, 90, 0.34, '#FFFFFF');
+      this.addFloatingText(x, y, 'BLUE POGO! 350M', '#4DA6FF');
     } else if (kind === 'slowmo') {
       this.lambo.slowmoTimer = SLOWMO_DURATION;
       arcadeAudio.playSlowMo();
@@ -2705,6 +3088,15 @@ export class LamboGameEngine {
         label: 'PROPELLER',
         remaining: this.lambo.propellerTimer,
         maxDuration: PROPELLER_DURATION,
+      });
+    }
+    if (this.isPogoActive()) {
+      activePowerUps.push({
+        kind: 'pogo_stick',
+        label: 'POGO 2X',
+        remaining: this.getPogoRemainingMeters(),
+        maxDuration: POGO_DURATION_ALTITUDE,
+        unit: 'm',
       });
     }
     if (this.lambo.moonBootsTimer > 0) {
@@ -2908,43 +3300,184 @@ export class LamboGameEngine {
 
     ctx.restore();
 
-    // Subtle viewport-space bottom-quarter dive-zone horizon indicator during active play
+    // Barely-there translucent bottom-center vertical SLAM hold button during active play
     if (this.phase === 'PLAYING') {
-      this.drawControlZoneOverlay(ctx);
+      this.drawSlamButtonOverlay(ctx);
     }
 
     ctx.restore();
   }
 
-  private drawControlZoneOverlay(ctx: CanvasRenderingContext2D): void {
-    const ctrl = this.controls.getSnapshot();
-    const downLineY = Math.round(this.viewH * DOWN_ZONE_START_RATIO);
+  /**
+   * Renders a whisper-subtle, translucent vertical "SLAM" hold button at the bottom center
+   * (just below Lambo's lowest safe landing tier) so players can steer left/right without
+   * accidental slams while still seeing Lambo clearly right through it if he falls.
+   */
+  private drawSlamButtonOverlay(ctx: CanvasRenderingContext2D): void {
+    const btn = getSlamButtonRect(this.viewW, this.viewH);
+    const snap = this.controls.getSnapshot();
+    const isPressed = snap.pointerSlamActive || snap.down;
 
-    // Subtle 1-bit dotted boundary at the slim bottom slam-zone threshold (just below launch ledge)
-    ctx.fillStyle = ctrl.down
-      ? 'rgba(140, 232, 255, 0.48)'
-      : 'rgba(255, 255, 255, 0.14)';
-    for (let x = 10; x < this.viewW - 10; x += 14) {
-      ctx.fillRect(x, downLineY, 4, 1);
-    }
+    ctx.save();
+    // Ultra-subtle ghost surface so it blends quietly into the starry cosmos
+    ctx.fillStyle = isPressed ? 'rgba(245, 208, 97, 0.09)' : 'rgba(255, 255, 255, 0.028)';
+    ctx.fillRect(btn.x, btn.y, btn.w, btn.h);
 
-    // Subtle glow tint across bottom slam strip only while actively pressing Down
-    if (ctrl.down) {
-      ctx.fillStyle = 'rgba(140, 232, 255, 0.08)';
-      ctx.fillRect(0, downLineY, this.viewW, this.viewH - downLineY);
-    }
+    ctx.strokeStyle = isPressed ? 'rgba(245, 208, 97, 0.38)' : 'rgba(255, 255, 255, 0.11)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(btn.x + 0.5, btn.y + 0.5, btn.w - 1, btn.h - 1);
 
-    // Quiet bottom-center 1-bit dive label tucked cleanly inside the slim bottom strip
-    ctx.font = '600 10px "IBM Plex Mono", monospace';
+    // Vertically stacked S L A M letters centered inside the button
+    const letters = ['S', 'L', 'A', 'M'];
+    const fontSize = Math.max(10, Math.min(12, Math.floor(btn.h / 7.8)));
+    const stepY = Math.min(20, (btn.h - 18) / letters.length);
+    const totalTextH = stepY * (letters.length - 1);
+    const startY = btn.y + btn.h / 2 - totalTextH / 2;
+    const centerX = btn.x + btn.w / 2;
+
+    ctx.font = `700 ${fontSize}px "IBM Plex Mono", monospace`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = ctrl.down
-      ? 'rgba(140, 232, 255, 0.88)'
-      : 'rgba(255, 255, 255, 0.3)';
-    ctx.fillText(
-      ctrl.down ? '▼ SLAM DIVE' : '▼ DOWN · SLAM JUMP',
-      Math.round(this.viewW / 2),
-      Math.round(downLineY + (this.viewH - downLineY) * 0.62)
-    );
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isPressed ? 'rgba(245, 208, 97, 0.68)' : 'rgba(255, 255, 255, 0.22)';
+
+    for (let i = 0; i < letters.length; i++) {
+      ctx.fillText(letters[i], Math.round(centerX), Math.round(startY + i * stepY));
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Renders a curving 8-bit / 1-bit pixel slice of Earth featuring blue oceans,
+   * green Florida & Gulf of Mexico coastlines, and drifting white pixel clouds.
+   * Crests just beyond the middle of the first platform on Title & Game Start,
+   * then shrinks incrementally and very gradually past 250m until disappearing at 900m.
+   */
+  private drawPixelEarthHorizon(ctx: CanvasRenderingContext2D): void {
+    const alt = this.phase === 'TITLE' ? 0 : this.maxAltitude;
+    if (alt >= EARTH_DISAPPEAR_ALT) return;
+
+    const s = this.shaftScale;
+    const earthCx = this.shaftOriginX + (SHAFT_W * s) / 2;
+    const baseRadius = Math.max(this.viewW * 0.62, 430 * s);
+
+    let radius: number;
+    let crestY: number;
+    let alpha = 1;
+
+    if (this.phase === 'TITLE') {
+      // Title center platform sits at logical y = 560..570 (middle 565); curve just past middle
+      radius = baseRadius;
+      crestY = this.shaftOriginY + 558 * s;
+    } else if (alt <= EARTH_SHRINK_START_ALT) {
+      // Game start first launchpad sits at y = 604..616 (middle 610); curve just past middle
+      const earlyT = alt / EARTH_SHRINK_START_ALT;
+      radius = baseRadius * (1 - earlyT * 0.06);
+      crestY = this.shaftOriginY + (602 + earlyT * 10) * s;
+    } else {
+      // Incrementally and very gradually shrink beyond 250m before disappearing at 900m
+      const rawT = Math.max(
+        0,
+        Math.min(1, (alt - EARTH_SHRINK_START_ALT) / (EARTH_DISAPPEAR_ALT - EARTH_SHRINK_START_ALT))
+      );
+      // Quantize gently into 44 smooth retro steps so shrinkage reads as incremental 8-bit motion
+      const shrinkT = Math.floor(rawT * 44) / 44;
+      radius = Math.max(16 * s, baseRadius * 0.94 * Math.pow(0.052, shrinkT));
+      const startCrestY = this.shaftOriginY + 612 * s;
+      const endCrestY = this.viewH - 14 * s;
+      crestY = startCrestY + (endCrestY - startCrestY) * Math.pow(shrinkT, 0.85);
+      if (rawT > 0.8) {
+        alpha = Math.max(0, 1 - (rawT - 0.8) / 0.2);
+      }
+    }
+
+    if (alpha <= 0.01) return;
+
+    const earthCy = crestY + radius;
+    const px = Math.max(3, Math.round((radius < 90 * s ? 3 : 4) * s));
+    const mapRows = EARTH_GULF_MAP.length;
+    const mapCols = EARTH_GULF_MAP[0].length;
+    const mapHalfW = Math.min(radius * 0.94, 340 * s);
+    const mapSpanH = Math.min(radius * 0.96, 132 * s);
+    const cloudDrift = Math.floor(this.globalTime * 1.4);
+
+    const startY = Math.max(0, Math.floor(crestY / px) * px);
+    const endY = Math.min(this.viewH, Math.ceil((earthCy + radius) / px) * px);
+    const rSq = radius * radius;
+    const rimInner = Math.max(0, radius - px * 1.45);
+    const rimInnerSq = rimInner * rimInner;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    for (let gy = startY; gy < endY; gy += px) {
+      const cy = gy + px * 0.5;
+      const dy = cy - earthCy;
+      const dySq = dy * dy;
+      if (dySq >= rSq) continue;
+
+      const chordHalf = Math.sqrt(rSq - dySq);
+      const minX = Math.max(0, Math.floor((earthCx - chordHalf) / px) * px);
+      const maxX = Math.min(this.viewW, Math.ceil((earthCx + chordHalf) / px) * px);
+      const rowIdx = Math.floor(gy / px);
+
+      for (let gx = minX; gx < maxX; gx += px) {
+        const cx = gx + px * 0.5;
+        const dx = cx - earthCx;
+        const distSq = dx * dx + dySq;
+        if (distSq > rSq) continue;
+
+        const colIdx = Math.floor(gx / px);
+
+        // Crisp 1-bit atmospheric glow rim along Earth's curved horizon
+        if (distSq >= rimInnerSq) {
+          ctx.fillStyle = (colIdx + rowIdx) % 3 === 0 ? '#FFFFFF' : '#8CE8FF';
+          ctx.fillRect(gx, gy, px, px);
+          continue;
+        }
+
+        // Spherical foreshortening into the retro Florida & Gulf of Mexico pixel map
+        const normX = dx / Math.max(1, mapHalfW);
+        const normY = (cy - crestY) / Math.max(1, mapSpanH);
+        const u = Math.floor((normX * 0.5 + 0.5) * mapCols);
+        const v = Math.floor(normY * mapRows);
+
+        const isLand =
+          u >= 0 &&
+          u < mapCols &&
+          v >= 0 &&
+          v < mapRows &&
+          EARTH_GULF_MAP[v][u] === 'L';
+
+        // Crisp drifting white 1-bit pixel cloud bands over the Gulf & Florida
+        const cloudCol = ((u - cloudDrift) % mapCols + mapCols) % mapCols;
+        const isCloud =
+          (v === 2 && cloudCol >= 12 && cloudCol <= 19) ||
+          (v === 3 && cloudCol >= 14 && cloudCol <= 17) ||
+          (v === 6 && cloudCol >= 21 && cloudCol <= 27) ||
+          (v === 7 && cloudCol >= 23 && cloudCol <= 26) ||
+          (v === 5 && cloudCol >= 3 && cloudCol <= 8) ||
+          (v === 9 && cloudCol >= 32 && cloudCol <= 38) ||
+          (v === 10 && cloudCol >= 14 && cloudCol <= 21);
+
+        if (isCloud) {
+          ctx.fillStyle = '#FFFFFF';
+        } else if (isLand) {
+          // Retro green continents with 1-bit sunlit coastal highlight pixels
+          const sunlit =
+            v > 0 && u > 0 && EARTH_GULF_MAP[v - 1][u] === 'W' && (colIdx + rowIdx) % 2 === 0;
+          ctx.fillStyle = sunlit ? '#52D980' : '#2FA85B';
+        } else {
+          // Vivid retro blue oceans with classic 1-bit dithered limb shading
+          const limbShade = distSq > rSq * 0.82 && (colIdx + rowIdx) % 2 === 0;
+          ctx.fillStyle = limbShade ? '#133F8C' : '#1D5CC4';
+        }
+
+        ctx.fillRect(gx, gy, px, px);
+      }
+    }
+
+    ctx.restore();
   }
 
   private drawFullViewportCosmos(ctx: CanvasRenderingContext2D): void {
@@ -2999,6 +3532,9 @@ export class LamboGameEngine {
         ctx.fillRect(wingX - 30, planetY - 2, 60, 4);
       }
     }
+
+    // Curving 8-bit/1-bit pixel Earth horizon (Florida & Gulf of Mexico) beneath Lambo
+    this.drawPixelEarthHorizon(ctx);
   }
 
   private drawLamboSprite(
@@ -3264,6 +3800,19 @@ export class LamboGameEngine {
         case 'moon_boots':
           drawSpriteMatrix(ctx, SPRITE_MOON_BOOTS, ix, sy - 25 + bob, 2, false);
           break;
+        case 'pogo_stick': {
+          // Cute arcade-blue shimmer halo around the rare Blue Pogo Stick pickup
+          const pogoGlowR = 15 + Math.sin(this.globalTime * 7.5) * 2.2;
+          ctx.strokeStyle = 'rgba(77, 166, 255, 0.65)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(ix + 12, sy - 14 + bob, pogoGlowR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          drawSpriteMatrix(ctx, SPRITE_POGO_STICK, ix, sy - 30 + bob, 2, false);
+          break;
+        }
         case 'slowmo':
           drawSpriteMatrix(ctx, SPRITE_SLOWMO, ix, sy - 26 + bob, 2, false);
           break;
@@ -3597,8 +4146,18 @@ export class LamboGameEngine {
       drawSpriteMatrix(ctx, propFrame, headCrownX - 14, -LAMBO_H / 2 - 4, 2, false);
     }
 
-    // Moon Boots: animated coiled springs attached directly to the ends of Lambo's hooves!
-    if (this.lambo.moonBootsTimer > 0) {
+    // Cute Blue Pogo Stick takes visual priority beneath Lambo's hooves until its 350m runs out!
+    if (this.isPogoActive()) {
+      const pogoExtended =
+        this.lambo.squishTimer <= 0 && (this.lambo.stretchTimer > 0 || this.lambo.vy < -160);
+      const pogoSprite = pogoExtended
+        ? SPRITE_POGO_RIDDEN_EXTENDED
+        : SPRITE_POGO_RIDDEN_COMPRESSED;
+      const pogoX = this.lambo.facingLeft ? -4 : -20;
+      const pogoY = this.lambo.squishTimer > 0 ? LAMBO_H / 2 - 4 : LAMBO_H / 2 - 2;
+      drawSpriteMatrix(ctx, pogoSprite, pogoX, pogoY, 2, false);
+    } else if (this.lambo.moonBootsTimer > 0) {
+      // Moon Boots: animated coiled springs attached directly to the ends of Lambo's hooves!
       const springExtended =
         this.lambo.squishTimer <= 0 && (this.lambo.stretchTimer > 0 || this.lambo.vy < -180);
       const hoofSpring = springExtended ? SPRITE_HOOF_SPRING_EXTENDED : SPRITE_HOOF_SPRING_COILED;

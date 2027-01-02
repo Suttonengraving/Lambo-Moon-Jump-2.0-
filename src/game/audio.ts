@@ -590,6 +590,20 @@ class ArcadeAudio {
     }
   }
 
+  public playSecondSlamJump(isIce = false): void {
+    // Distinct higher harmonic 2nd-consecutive Boost Slam surge!
+    this.playSoftTone('sine', 185, 92, 0.095, 0.1, 0, 720);
+    if (isIce) {
+      this.playSoftTone('triangle', 523.25, 1174.66, 0.22, 0.088, 0.015, 3100);
+      this.playSoftTone('sine', 987.77, 1567.98, 0.2, 0.056, 0.045, 3500);
+      this.playSoftTone('sine', 1318.51, 1760, 0.18, 0.038, 0.08, 3600);
+    } else {
+      this.playSoftTone('triangle', 329.63, 783.99, 0.21, 0.092, 0.015, 2500);
+      this.playSoftTone('sine', 659.25, 1174.66, 0.2, 0.058, 0.042, 2900);
+      this.playSoftTone('sine', 987.77, 1318.51, 0.17, 0.04, 0.08, 3200);
+    }
+  }
+
   public playBreak(): void {
     this.playSoftTone('triangle', 220, 110, 0.12, 0.065, 0, 900);
     this.playSoftTone('sine', 165, 88, 0.14, 0.048, 0.02, 650);
@@ -618,6 +632,13 @@ class ArcadeAudio {
   public playStomp(): void {
     this.playSoftTone('triangle', 174.61, 392, 0.12, 0.09, 0, 1300);
     this.playSoftTone('sine', 440, 783.99, 0.18, 0.065, 0.045, 2100);
+  }
+
+  public playStompSlam(hasMoonBoots = false): void {
+    // Punchy enemy Boost Slam crunch + elevated skyward bounce chime
+    this.playSoftTone('sine', 155, 72, 0.09, 0.105, 0, 680);
+    this.playSoftTone('triangle', 220, hasMoonBoots ? 659.25 : 523.25, 0.18, 0.095, 0.015, 2100);
+    this.playSoftTone('sine', 523.25, hasMoonBoots ? 1318.51 : 1046.5, 0.24, 0.072, 0.045, 2800);
   }
 
   public playShieldPickup(): void {
@@ -655,6 +676,31 @@ class ArcadeAudio {
     } else {
       this.playSoftTone('triangle', 261.63, 659.25, 0.18, 0.078, 0, 2100);
       this.playSoftTone('sine', 392, 880, 0.18, 0.055, 0.03, 2400);
+    }
+  }
+
+  public playMaxMoonSlam(): void {
+    this.playSoftTone('triangle', 196, 880, 0.28, 0.105, 0, 2500);
+    this.playSoftTone('sine', 392, 1318.51, 0.32, 0.09, 0.045, 2900);
+    this.playSoftTone('sine', 587.33, 1567.98, 0.3, 0.072, 0.095, 3200);
+  }
+
+  public playPogoPickup(): void {
+    // Playful sparkling 3-note blue pogo fanfare
+    this.playSoftTone('triangle', 349.23, 698.46, 0.15, 0.08, 0, 2300);
+    this.playSoftTone('sine', 523.25, 1046.5, 0.2, 0.082, 0.065, 2700);
+    this.playSoftTone('sine', 783.99, 1567.98, 0.22, 0.068, 0.13, 3200);
+  }
+
+  public playPogoBounce(isSlam = false): void {
+    // Cute springy pogo "boing!" distinct from Moon Boots and standard springs
+    if (isSlam) {
+      this.playSoftTone('sine', 175, 85, 0.085, 0.095, 0, 700);
+      this.playSoftTone('triangle', 261.63, 932.33, 0.24, 0.095, 0.015, 2600);
+      this.playSoftTone('sine', 523.25, 1396.91, 0.26, 0.08, 0.045, 3100);
+    } else {
+      this.playSoftTone('triangle', 293.66, 783.99, 0.2, 0.082, 0, 2400);
+      this.playSoftTone('sine', 440, 1046.5, 0.2, 0.06, 0.032, 2800);
     }
   }
 
@@ -802,46 +848,59 @@ class ArcadeAudio {
   }
 
   public playBaa(): void {
-    const vol = this.scaledSfx(0.15);
+    const vol = this.scaledSfx(0.155);
     if (this.sfxMuted || !this.ctx || vol <= 0.001) return;
     try {
       const now = this.ctx.currentTime;
-      const dur = 0.38;
+      const dur = 0.58;
 
+      // Higher-pitched, cuter, slightly drawn-out lamb "baaaaa!" pitch contour
       const osc = this.ctx.createOscillator();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(315, now);
-      osc.frequency.linearRampToValueAtTime(360, now + 0.07);
-      osc.frequency.exponentialRampToValueAtTime(280, now + dur);
+      osc.frequency.setValueAtTime(430, now);
+      osc.frequency.linearRampToValueAtTime(512, now + 0.085);
+      osc.frequency.linearRampToValueAtTime(492, now + 0.34);
+      osc.frequency.exponentialRampToValueAtTime(412, now + dur);
 
+      // Gentle expressive sheep bleat vibrato
       const vib = this.ctx.createOscillator();
       const vibGain = this.ctx.createGain();
       vib.type = 'sine';
-      vib.frequency.setValueAtTime(15.5, now);
-      vibGain.gain.setValueAtTime(14, now);
+      vib.frequency.setValueAtTime(16.8, now);
+      vibGain.gain.setValueAtTime(10, now);
+      vibGain.gain.linearRampToValueAtTime(18, now + 0.14);
+      vibGain.gain.linearRampToValueAtTime(13, now + dur);
       vib.connect(vibGain);
       vibGain.connect(osc.frequency);
 
+      // Brighter cute lamb vocal formants ("baa" vowel) with warm top-end softening
       const formant1 = this.ctx.createBiquadFilter();
       formant1.type = 'bandpass';
-      formant1.frequency.setValueAtTime(740, now);
-      formant1.Q.value = 3.2;
+      formant1.frequency.setValueAtTime(920, now);
+      formant1.frequency.linearRampToValueAtTime(860, now + dur);
+      formant1.Q.value = 2.8;
 
       const formant2 = this.ctx.createBiquadFilter();
       formant2.type = 'bandpass';
-      formant2.frequency.setValueAtTime(1620, now);
-      formant2.Q.value = 4.0;
+      formant2.frequency.setValueAtTime(2040, now);
+      formant2.frequency.linearRampToValueAtTime(1920, now + dur);
+      formant2.Q.value = 3.6;
+
+      const warmth = this.ctx.createBiquadFilter();
+      warmth.type = 'lowpass';
+      warmth.frequency.setValueAtTime(3400, now);
 
       const masterGain = this.ctx.createGain();
       masterGain.gain.setValueAtTime(0.001, now);
-      masterGain.gain.linearRampToValueAtTime(vol, now + 0.035);
-      masterGain.gain.setValueAtTime(vol * 0.88, now + 0.22);
+      masterGain.gain.linearRampToValueAtTime(vol, now + 0.04);
+      masterGain.gain.setValueAtTime(vol * 0.92, now + 0.36);
       masterGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
       osc.connect(formant1);
       osc.connect(formant2);
-      formant1.connect(masterGain);
-      formant2.connect(masterGain);
+      formant1.connect(warmth);
+      formant2.connect(warmth);
+      warmth.connect(masterGain);
       masterGain.connect(this.ctx.destination);
 
       osc.start(now);

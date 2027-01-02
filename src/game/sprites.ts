@@ -5,6 +5,7 @@
  * 'B' = ink black (#000000)
  * 'G' = warm lunar gold accent (#F5D061) for rare/active highlights
  * 'C' = cool moonlight cyan-white accent (#8CE8FF) for ice/shield/magnet cues
+ * 'U' = playful arcade blue accent (#4DA6FF) for the cute Blue Pogo Stick
  * 'R' = alert ember accent (#FF6B6B) for hazard telegraphs
  */
 
@@ -632,11 +633,59 @@ export const SPRITE_MR_FUZZ_ICON: SpriteMatrix = [
   '.......######.....',
 ];
 
+// Cute Little Blue Pogo Stick — Pickup & HUD Icon (12x16)
+export const SPRITE_POGO_STICK: SpriteMatrix = [
+  '..BBBBBBBB..',
+  '.BCCCCCCCCB.',
+  '.BUUUUUUUUB.',
+  '..BBBBBBBB..',
+  '....BUUB....',
+  '....BCUB....',
+  '....BUUB....',
+  '..BBUUUBBB..',
+  '.BCUUUUUUCB.',
+  '..BBBUUBBB..',
+  '....B##B....',
+  '...B#CC#B...',
+  '....B##B....',
+  '...B#CC#B...',
+  '....BUUB....',
+  '.....BB.....',
+];
+
+// Cute Blue Pogo Stick — Worn/Ridden Beneath Lambo's Hooves (Extended, 12x11)
+export const SPRITE_POGO_RIDDEN_EXTENDED: SpriteMatrix = [
+  '..BBUUUBBB..',
+  '.BCUUUUUUCB.',
+  '..BBBUUBBB..',
+  '....BUUB....',
+  '....B##B....',
+  '...B#CC#B...',
+  '....B##B....',
+  '...B#CC#B...',
+  '....BUUB....',
+  '....BUUB....',
+  '.....BB.....',
+];
+
+// Cute Blue Pogo Stick — Worn/Ridden Beneath Lambo's Hooves (Compressed Bounce, 12x8)
+export const SPRITE_POGO_RIDDEN_COMPRESSED: SpriteMatrix = [
+  '..BBUUUBBB..',
+  '.BCUUUUUUCB.',
+  '..BBBUUBBB..',
+  '...B#CC#B...',
+  '...B####B...',
+  '...B#CC#B...',
+  '....BUUB....',
+  '.....BB.....',
+];
+
 export const PALETTE: Record<string, string> = {
   '#': '#FFFFFF',
   B: '#000000',
   G: '#F5D061',
   C: '#8CE8FF',
+  U: '#4DA6FF',
   R: '#FF6B6B',
 };
 

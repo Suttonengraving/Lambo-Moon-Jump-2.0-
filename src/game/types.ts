@@ -19,6 +19,7 @@ export type PlatformItemKind =
   | 'gold_helicopter'
   | 'horns'
   | 'moon_boots'
+  | 'pogo_stick'
   | 'slowmo'
   | 'flamethrower';
 
@@ -56,14 +57,16 @@ export interface ActivePowerUpStatus {
     | 'gold_helicopter'
     | 'horns'
     | 'moon_boots'
+    | 'pogo_stick'
     | 'shield'
     | 'fall_shield'
     | 'magnet'
     | 'slowmo'
     | 'flamethrower';
   label: string;
-  remaining: number; // seconds, or charge count for shields
+  remaining: number; // seconds, meters (for pogo_stick), or charge count for shields
   maxDuration: number;
+  unit?: 's' | 'm';
 }
 
 export interface RunSummary {

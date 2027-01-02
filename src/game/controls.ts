@@ -1,21 +1,25 @@
 /**
  * Unified, Anti-Stick Input Control Module for Lambo Moon Jump.
  *
- * Consolidates physical keyboard codes (`e.code`), multi-touch pointers, and
- * mouse click-and-drag pointers (`pointerId`) into one deterministic state
- * without duplicate directional flags that can drift out of sync.
- *
- * Viewport Zone Contract:
- *  - Bottom 1/12 (`y >= 11/12` of viewport height, 1/3 the height of a quarter strip):
- *    strictly `'down'` (charge straight down), resting neatly just below the first platform.
- *    Never triggers horizontal steering on its own; combine with a second touch
- *    above the line or keyboard Left/Right to steer while diving.
- *  - Upper area (`y < 11/12` of viewport height): left half = `'left'`, right half = `'right'`.
+ * Viewport Control Contract:
+ *  - Bottom-center translucent vertical SLAM button -> direct-hold `'slam'` dive.
+ *  - All remaining screen area (left half / right half, including lower corners) ->
+ *    smooth `'left'` / `'right'` steering.
+ *  - Role lock on pointerdown:
+ *      • Steering fingers never accidentally trigger SLAM if dragged near the bottom.
+ *      • Supports simultaneous 2-finger play (hold SLAM with one thumb while steering with another).
+ *  - Physical keyboard codes (`ArrowLeft`/`KeyA`, `ArrowRight`/`KeyD`, `ArrowDown`/`KeyS`)
+ *    work seamlessly alongside touch and mouse input without sticking.
  */
 
-export const DOWN_ZONE_START_RATIO = 11 / 12;
+export type PointerControlZone = 'left' | 'right' | 'slam';
 
-export type PointerControlZone = 'left' | 'right' | 'down';
+export interface SlamButtonRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface ControlSnapshot {
   left: boolean;
@@ -24,12 +28,44 @@ export interface ControlSnapshot {
   horizontalDir: -1 | 0 | 1;
   pointerLeftActive: boolean;
   pointerRightActive: boolean;
-  pointerDownActive: boolean;
+  pointerSlamActive: boolean;
 }
 
 const LEFT_CODES = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT_CODES = new Set(['ArrowRight', 'KeyD']);
 const DOWN_CODES = new Set(['ArrowDown', 'KeyS']);
+
+/**
+ * Computes the shared bottom-center vertical SLAM button rectangle in CSS viewport pixels.
+ * Sits cleanly below Lambo's lowest safe landing tier so pressing above Lambo or steering
+ * left/right never misfires a slam, and Lambo remains clearly visible through it if he falls.
+ */
+export function getSlamButtonRect(viewW: number, viewH: number): SlamButtonRect {
+  const safeW = Math.max(1, viewW);
+  const safeH = Math.max(1, viewH);
+  const w = Math.max(52, Math.min(64, Math.round(safeW * 0.145)));
+  const topY = Math.round(safeH * 0.825);
+  const bottomInset = 6;
+  const h = Math.max(76, safeH - topY - bottomInset);
+  const y = Math.max(0, safeH - h - bottomInset);
+  const x = Math.round((safeW - w) / 2);
+  return { x, y, w, h };
+}
+
+export function isPointInSlamButton(
+  relX: number,
+  relY: number,
+  viewW: number,
+  viewH: number
+): boolean {
+  const btn = getSlamButtonRect(viewW, viewH);
+  return (
+    relX >= btn.x &&
+    relX <= btn.x + btn.w &&
+    relY >= btn.y &&
+    relY <= viewH
+  );
+}
 
 function normalizeKeyToCode(code: string, key: string): string | null {
   if (LEFT_CODES.has(code) || RIGHT_CODES.has(code) || DOWN_CODES.has(code)) {
@@ -43,6 +79,7 @@ function normalizeKeyToCode(code: string, key: string): string | null {
 }
 
 interface ActivePointerState {
+  role: 'steer' | 'slam';
   zone: PointerControlZone;
   pointerType: string;
 }
@@ -55,12 +92,7 @@ export class InputController {
   private lastKeyHorizontal: -1 | 1 | 0 = 0;
   private lastPointerHorizontal: -1 | 1 | 0 = 0;
 
-  public resolveZone(clientX: number, clientY: number, rect: DOMRect): PointerControlZone {
-    const relY = clientY - rect.top;
-    const height = Math.max(1, rect.height);
-    if (relY >= height * DOWN_ZONE_START_RATIO) {
-      return 'down';
-    }
+  public resolveSteerZone(clientX: number, rect: DOMRect): 'left' | 'right' {
     const relX = clientX - rect.left;
     const width = Math.max(1, rect.width);
     return relX < width * 0.5 ? 'left' : 'right';
@@ -104,17 +136,32 @@ export class InputController {
     rect: DOMRect,
     pointerType = 'touch'
   ): PointerControlZone {
-    const zone = this.resolveZone(clientX, clientY, rect);
-    this.activePointers.set(pointerId, { zone, pointerType });
-    if (zone === 'left') this.lastPointerHorizontal = -1;
-    else if (zone === 'right') this.lastPointerHorizontal = 1;
-    return zone;
+    const relX = clientX - rect.left;
+    const relY = clientY - rect.top;
+
+    if (isPointInSlamButton(relX, relY, rect.width, rect.height)) {
+      this.activePointers.set(pointerId, {
+        role: 'slam',
+        zone: 'slam',
+        pointerType,
+      });
+      return 'slam';
+    }
+
+    const steerZone = this.resolveSteerZone(clientX, rect);
+    this.activePointers.set(pointerId, {
+      role: 'steer',
+      zone: steerZone,
+      pointerType,
+    });
+    this.lastPointerHorizontal = steerZone === 'left' ? -1 : 1;
+    return steerZone;
   }
 
   public setPointerMove(
     pointerId: number,
     clientX: number,
-    clientY: number,
+    _clientY: number,
     rect: DOMRect,
     isPrimaryButtonHeld: boolean
   ): void {
@@ -124,12 +171,16 @@ export class InputController {
       this.releasePointer(pointerId);
       return;
     }
-    const next = this.resolveZone(clientX, clientY, rect);
-    if (existing.zone !== next) {
-      this.activePointers.set(pointerId, { zone: next, pointerType: existing.pointerType });
-      if (next === 'left') this.lastPointerHorizontal = -1;
-      else if (next === 'right') this.lastPointerHorizontal = 1;
-      else this.refreshPointerHorizontalTieBreaker();
+
+    // SLAM pointers stay locked to SLAM while held; steering pointers never misfire into SLAM
+    if (existing.role === 'slam') {
+      return;
+    }
+
+    const nextZone = this.resolveSteerZone(clientX, rect);
+    if (existing.zone !== nextZone) {
+      existing.zone = nextZone;
+      this.lastPointerHorizontal = nextZone === 'left' ? -1 : 1;
     }
   }
 
@@ -169,17 +220,21 @@ export class InputController {
 
     let pointerLeftActive = false;
     let pointerRightActive = false;
-    let pointerDownActive = false;
+    let pointerSlamActive = false;
 
-    for (const { zone } of this.activePointers.values()) {
-      if (zone === 'left') pointerLeftActive = true;
-      else if (zone === 'right') pointerRightActive = true;
-      else if (zone === 'down') pointerDownActive = true;
+    for (const state of this.activePointers.values()) {
+      if (state.role === 'slam') {
+        pointerSlamActive = true;
+      } else if (state.zone === 'left') {
+        pointerLeftActive = true;
+      } else if (state.zone === 'right') {
+        pointerRightActive = true;
+      }
     }
 
     const left = keyLeft || pointerLeftActive;
     const right = keyRight || pointerRightActive;
-    const down = keyDown || pointerDownActive;
+    const down = keyDown || pointerSlamActive;
 
     let horizontalDir: -1 | 0 | 1 = 0;
     if (left && !right) {
@@ -206,7 +261,7 @@ export class InputController {
       horizontalDir,
       pointerLeftActive,
       pointerRightActive,
-      pointerDownActive,
+      pointerSlamActive,
     };
   }
 
@@ -221,9 +276,10 @@ export class InputController {
   private refreshPointerHorizontalTieBreaker(): void {
     let hasLeft = false;
     let hasRight = false;
-    for (const { zone } of this.activePointers.values()) {
-      if (zone === 'left') hasLeft = true;
-      else if (zone === 'right') hasRight = true;
+    for (const state of this.activePointers.values()) {
+      if (state.role === 'slam') continue;
+      if (state.zone === 'left') hasLeft = true;
+      else if (state.zone === 'right') hasRight = true;
     }
     if (hasLeft && !hasRight) this.lastPointerHorizontal = -1;
     else if (hasRight && !hasLeft) this.lastPointerHorizontal = 1;

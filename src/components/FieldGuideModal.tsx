@@ -14,6 +14,7 @@ import {
   SPRITE_MINE,
   SPRITE_MOON_BOOTS,
   SPRITE_MR_FUZZ_ICON,
+  SPRITE_POGO_STICK,
   SPRITE_PROPELLER,
   SPRITE_ROCKET,
   SPRITE_SHIELD,
@@ -82,10 +83,17 @@ const POWERUPS: GuideItem[] = [
   },
   {
     name: 'Moon Boots',
-    subtitle: '12s · +25% jump · +33% slam jump',
+    subtitle: '12s · +25% jump · +57% slam · Max Spring Slam',
     description:
-      'Attaches bouncy coiled springs to the ends of Lambo’s hooves for 12 seconds — launching 25% higher on regular jumps and 33% higher when slamming down onto a platform!',
+      'Attaches bouncy coiled springs to the ends of Lambo’s hooves for 12 seconds — launching 25% higher on regular jumps, 57% higher on a Boost Slam, and unlocking the +51% Maximum Boost Slam when slamming onto a regular spring!',
     sprite: SPRITE_MOON_BOOTS,
+  },
+  {
+    name: 'Blue Pogo Stick',
+    subtitle: 'Rare (3x) · 350m · +15% over Boots · 2x Bop & Donut Score',
+    description:
+      'Cute rare blue pogo stick available from 0m that lasts for 350m of climb, bouncing 15% higher than Moon Boots with Boost Slam support (no 2nd-slam chain) and doubling score points from enemy bops and donuts without doubling Donut Leaderboard counts.',
+    sprite: SPRITE_POGO_STICK,
   },
   {
     name: 'Donut Magnet',
@@ -103,9 +111,9 @@ const POWERUPS: GuideItem[] = [
   },
   {
     name: 'Lunar Trampoline & Springs',
-    subtitle: 'High launch · +5–8% stomped spring boost',
+    subtitle: 'High launch · +27% slam · +51% Max Slam w/ Boots',
     description:
-      'Springs launch you skyward — and slamming straight down onto a regular spring gives an extra 5–8% boost! Wide gold trampolines trigger a 360-degree somersault with a +75 flip bonus.',
+      'Springs launch you skyward — holding SLAM onto a regular spring boosts it 27% higher, and combining Moon Boots + Spring + Boost Slam triggers the +51% Maximum Boost Slam! Wide gold trampolines give a +75 flip bonus.',
     sprite: SPRITE_TRAMPOLINE,
   },
   {
@@ -304,7 +312,7 @@ export const FieldGuideModal: React.FC<FieldGuideModalProps> = ({ onClose }) => 
         <div className="flex items-center gap-1 border-b border-white/15 px-5 py-3">
           {(
             [
-              ['powerups', 'Power-Ups (14)'],
+              ['powerups', 'Power-Ups (15)'],
               ['obstacles', 'Obstacles (7)'],
               ['platforms', 'Platforms (5)'],
             ] as const
@@ -350,7 +358,7 @@ export const FieldGuideModal: React.FC<FieldGuideModalProps> = ({ onClose }) => 
 
         <div className="flex items-center justify-between border-t border-white/20 px-5 py-3.5">
           <span className="font-mono text-[11px] text-white/55">
-            Tip: Hold ↓ / S or the bottom strip to dive straight down — slam-bouncing a ledge jumps 20% higher!
+            Tip: Hold left/right to steer — hold the bottom SLAM button (or ↓ / S) to dive, chain 2 slams for higher lift, or Boost Slam enemies!
           </span>
           <button
             type="button"

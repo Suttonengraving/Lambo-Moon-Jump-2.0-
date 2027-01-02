@@ -8,6 +8,7 @@ import {
   SPRITE_HORNS,
   SPRITE_MAGNET,
   SPRITE_MOON_BOOTS,
+  SPRITE_POGO_STICK,
   SPRITE_PROPELLER,
   SPRITE_ROCKET,
   SPRITE_SHIELD,
@@ -32,6 +33,7 @@ const POWERUP_SPRITES: Record<ActivePowerUpStatus['kind'], SpriteMatrix> = {
   fall_shield: SPRITE_FALL_SHIELD,
   horns: SPRITE_HORNS,
   moon_boots: SPRITE_MOON_BOOTS,
+  pogo_stick: SPRITE_POGO_STICK,
   rocket: SPRITE_ROCKET,
   propeller: SPRITE_PROPELLER,
   gold_helicopter: SPRITE_GOLD_HELICOPTER,
@@ -45,6 +47,7 @@ const POWERUP_COLORS: Record<ActivePowerUpStatus['kind'], string> = {
   fall_shield: '#F5D061',
   horns: '#FFFFFF',
   moon_boots: '#8CE8FF',
+  pogo_stick: '#4DA6FF',
   rocket: '#F5D061',
   propeller: '#F5D061',
   gold_helicopter: '#F5D061',
@@ -198,6 +201,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                           <span className="text-white/60 tabular-nums">
                             {item.kind === 'shield' || item.kind === 'fall_shield'
                               ? 'READY'
+                              : item.unit === 'm'
+                              ? `${Math.ceil(item.remaining)}m`
                               : `${item.remaining.toFixed(1)}s`}
                           </span>
                         </div>
