@@ -3,13 +3,9 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
-
-export default defineConfig({
-  base: '/Lambo-Moon-Jump-2.0-/',
-  // ...keep your existing plugins/settings here
-})
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
